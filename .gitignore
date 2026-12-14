@@ -1,0 +1,16 @@
+# Datos personales: nunca se suben
+perfil.json
+*.pdf
+ofertas.db
+*.db
+reporte.html
+cartas/
+log.txt
+ultima-corrida.txt
+.env
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
