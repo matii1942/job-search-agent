@@ -1,0 +1,64 @@
+{
+  "name": "job-search-agent",
+  "productName": "Job Search Agent",
+  "version": "0.1.0",
+  "description": "Busca ofertas de trabajo, las compara con tu CV y te ayuda a postularte.",
+  "author": "Matías Ariel Acosta",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev": "vite --config web/vite.config.js",
+    "build:web": "vite build --config web/vite.config.js",
+    "start": "npm run build:web && electron .",
+    "test": "node --test --no-warnings test/*.test.js",
+    "buscar": "node motor/cli.js --buscar",
+    "dist": "npm run build:web && electron-builder --win"
+  },
+  "dependencies": {
+    "entities": "^8.1.0",
+    "htmlparser2": "^12.0.0",
+    "imapflow": "^2.15.0",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^10.6.7",
+    "unpdf": "^3.1.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.3"
+  },
+  "build": {
+    "appId": "io.github.matii1942.jobsearchagent",
+    "productName": "Job Search Agent",
+    "files": [
+      "electron/**",
+      "!electron/capturas.js",
+      "motor/**",
+      "web/dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Job-Search-Agent-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Job Search Agent"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/matii1942/job-search-agent.git"
+  }
+}

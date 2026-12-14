@@ -16,7 +16,7 @@ Todos los días, de forma programada, cada agente:
 
 1. **Junta ofertas** de APIs públicas de empleo, feeds RSS, páginas del gobierno y tus mails de alertas.
 2. **Filtra gratis** con reglas fijas: ubicación, residencia, seniority, stack, título requerido y fechas de cierre vencidas.
-3. **Puntúa el resto con un LLM** (Claude) contra tu perfil: puntaje de 0 a 100, motivos, requisitos que faltan y alertas.
+3. **Puntúa el resto con un LLM** (Claude, Gemini, Groq u OpenRouter) contra tu perfil: puntaje de 0 a 100, motivos, requisitos que faltan y alertas.
 4. **Arma un reporte HTML** ordenado, con las fechas de cierre resaltadas (⏰ *cierra en 2 días*) y cómo postularse.
 5. **Te ayuda a postularte**: escribe una carta personalizada y, si la oferta acepta mail, la manda con tu CV adjunto, **solo después de que confirmes con `s`**.
 
@@ -41,7 +41,27 @@ Incluye dos agentes que comparten el mismo núcleo:
 - **Uso seguro del LLM.** Salida en JSON estructurado, manejo de bloques de razonamiento, tope por corrida (`--max-llm`) y corte automático si fallan las primeras llamadas.
 - **Tus datos quedan en tu compu.** El perfil, los CV, la base, las cartas y las claves nunca salen de tu máquina y están en `.gitignore`.
 
-## Cómo empezar
+## App de escritorio (`app/`)
+
+Una app para Windows con ventana propia, hecha con **Electron + React (JavaScript)** y un motor en **Node.js** que hace lo mismo que los agentes de Python. Está pensada para que la pueda usar cualquier persona, sin terminal:
+
+- **Configuración guiada:** cargás tu CV (PDF), la IA lo lee y sugiere puestos, y arma tu perfil.
+- **4 proveedores de IA a elección:** Claude, o Gemini, Groq y OpenRouter, que tienen planes gratis. Cada uno tiene su guía paso a paso.
+- **Ofertas:** lista con puntaje y detalle (por qué te conviene, qué te falta, cómo postularse, fecha de cierre), carta editable y envío por Gmail **solo después de confirmar**.
+- **Postulaciones:** estado de cada una (enviada, sin respuesta, respondieron, entrevista), aviso de seguimiento a los 7 días y mensaje de seguimiento escrito por la IA.
+- **Ajustes:** varias búsquedas a la vez, búsqueda automática con el Programador de tareas de Windows (con horario de respaldo), tope por consultora y puntaje mínimo.
+- **Claves cifradas** con el almacén de credenciales de Windows (DPAPI, vía `safeStorage` de Electron). Los datos quedan en `%APPDATA%\Job Search Agent`.
+- **Importa tu historial** de los agentes de Python (perfil, base de ofertas, CVs y cartas).
+
+```bash
+cd app
+npm install
+npm test        # 34 tests del motor, sin internet ni API key
+npm start       # compila la interfaz y abre la app
+npm run dist    # instalador de Windows (también lo arma GitHub Actions: workflow "instalador")
+```
+
+## Cómo empezar (agentes de línea de comandos)
 
 ```bash
 git clone https://github.com/matii1942/job-search-agent.git
@@ -107,9 +127,9 @@ Los tests corren sin internet y sin API key: el LLM, IMAP y HTTP se simulan con 
 
 ## Próximos pasos
 
-- Aplicación de escritorio (interfaz en React + TypeScript, empaquetada con Tauri): cargar el CV, elegir el rubro y pegar la API key.
-- Generación automática del perfil a partir del CV.
+- Más carreras en la app: análisis de sistemas, criminalística (concursos del Poder Judicial), relaciones públicas, administración y otras, cada una con sus fuentes.
 - Más fuentes del sector público (hospitales municipales, Provincia de Buenos Aires).
+- Versión en inglés de la interfaz.
 
 ## Sobre el proyecto
 

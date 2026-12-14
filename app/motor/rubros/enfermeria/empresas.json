@@ -1,0 +1,21 @@
+{
+  "_comment": "Fuentes del agente de enfermeria.",
+  "alertas_mail": {
+    "activo": true,
+    "dias": 3,
+    "_comment": "Lee alertas de LinkedIn, ZonaJobs, Bumeran, Computrabajo e Indeed. Requiere GMAIL_USER y GMAIL_APP_PASSWORD."
+  },
+  "concursos_gcaba": {
+    "activo": true,
+    "indice": "https://buenosaires.gob.ar/gcaba_historico/carrera-de-profesionales-de-enfermeria",
+    "_comment": "Recorre la pagina de la Carrera de Enfermeria (CAPE) de la Ciudad y la pagina de concursos de cada hospital."
+  },
+  "paginas_extra": [
+    {
+      "nombre": "Provincia de Buenos Aires - Llamados a concurso en hospitales",
+      "url": "https://www.gba.gob.ar/saludprovincia/llamados_concurso/llamados_a_concurso_hospitales",
+      "ubicacion": "Provincia de Buenos Aires"
+    }
+  ],
+  "_paginas_extra_ayuda": "Podes sumar paginas de 'Trabaja con nosotros' de hospitales o municipios: nombre, url y ubicacion. El agente avisa cuando aparece un texto nuevo que mencione enfermeria."
+}

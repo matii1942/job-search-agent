@@ -21,7 +21,7 @@ Every day, on a schedule, each agent:
 
 1. **Collects** offers from public job APIs, RSS feeds, government pages and your job-alert emails.
 2. **Filters them for free** with deterministic rules (location, residency, seniority, stack, required degree, closed deadlines).
-3. **Scores the rest with an LLM** (Claude) against your profile: a 0–100 score, reasons, missing requirements and red flags.
+3. **Scores the rest with an LLM** (Claude, Gemini, Groq or OpenRouter) against your profile: a 0–100 score, reasons, missing requirements and red flags.
 4. **Builds an HTML report**, ranked, with deadlines highlighted (⏰ *closes in 2 days*) and how to apply.
 5. **Helps you apply**: writes a tailored cover letter and, for offers that accept email, sends it with your CV attached — **only after you confirm with `s`**.
 
@@ -75,7 +75,27 @@ flowchart LR
 | `perfil.example.json` | Example profile — copy to `perfil.json` |
 | `empresas.json` / `consultoras.json` | Sources, and staffing agencies + caps |
 
-## Quick start
+## Desktop app (`app/`)
+
+A Windows app with its own window, built with **Electron + React (JavaScript)** and a **Node.js** engine that does the same as the Python agents. It is meant for anyone to use, no terminal needed:
+
+- **Guided setup:** upload your CV (PDF); the AI reads it, suggests roles and builds your profile.
+- **4 AI providers to choose from:** Claude, or Gemini, Groq and OpenRouter, which have free tiers. Each one has a step-by-step guide.
+- **Offers:** scored list with details (why it fits, what's missing, how to apply, closing date), an editable cover letter, and Gmail sending **only after you confirm**.
+- **Applications:** status of each one (sent, no reply, replied, interview), a follow-up reminder after 7 days and an AI-written follow-up message.
+- **Settings:** several searches at once, automatic search via Windows Task Scheduler (with a backup time), per-agency cap and minimum score.
+- **Encrypted keys** with the Windows credential store (DPAPI, via Electron `safeStorage`). Data lives in `%APPDATA%\Job Search Agent`.
+- **Imports your history** from the Python agents (profile, offers database, CVs and letters).
+
+```bash
+cd app
+npm install
+npm test        # 34 engine tests, no internet or API key needed
+npm start       # builds the UI and opens the app
+npm run dist    # Windows installer (GitHub Actions also builds it: "instalador" workflow)
+```
+
+## Quick start (command-line agents)
 
 ```bash
 git clone https://github.com/matii1942/job-search-agent.git
@@ -141,9 +161,9 @@ Tests run offline (no network, no API key): the LLM, IMAP and HTTP are mocked wi
 
 ## Roadmap
 
-- Desktop app (React + TypeScript UI, packaged with Tauri): upload your CV, pick a field, paste your key.
-- Automatic profile generation from the CV.
+- More fields in the app: systems analysis, forensic science (judiciary hiring calls), public relations, administration and others, each with its own sources.
 - More public-sector sources (municipal hospitals, Province of Buenos Aires).
+- English version of the UI.
 
 ## About
 

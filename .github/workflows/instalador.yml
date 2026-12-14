@@ -1,0 +1,26 @@
+# Arma el instalador de Windows. Se corre a mano (Actions > instalador > Run workflow) o al crear un tag v*.
+name: instalador
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Job-Search-Agent-Windows
+          path: app/dist/*.exe

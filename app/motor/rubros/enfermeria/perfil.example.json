@@ -1,0 +1,71 @@
+{
+  "_comment": "Perfil de EJEMPLO. Copialo como perfil.json y completalo con tus datos. perfil.json esta en .gitignore.",
+  "identity": {
+    "name": "Sam Example",
+    "location": "Buenos Aires (AMBA)",
+    "email": "sam@example.com",
+    "phone": "11 0000-0000",
+    "titulo": "Enfermero/a Profesional",
+    "tiene_licenciatura": false,
+    "matricula": "MN 00000",
+    "cv_files": {
+      "es": "CV-Enfermeria.pdf",
+      "en": "CV-Enfermeria.pdf"
+    }
+  },
+  "target": {
+    "roles": [
+      "Enfermeria en Terapia Intensiva / UTI",
+      "Guardia / emergencias",
+      "Concursos publicos de enfermeria"
+    ],
+    "titulo_requerido_ok": "Enfermero Profesional y/o Licenciado. Si la Licenciatura es excluyente, no cumple.",
+    "zona": {
+      "preferida": [
+        "CABA",
+        "Zona Sur GBA"
+      ],
+      "aceptable": [
+        "Zona Oeste"
+      ],
+      "lejos": [
+        "otras provincias"
+      ]
+    },
+    "contrato": {
+      "preferido": "relacion de dependencia o cargo publico",
+      "aceptable": "monotributo / eventual"
+    }
+  },
+  "skills": {
+    "areas": [
+      "Terapia intensiva de adultos",
+      "Guardia"
+    ],
+    "clinicas": [
+      "Ventilacion mecanica",
+      "Accesos venosos centrales",
+      "RCP / ACLS"
+    ]
+  },
+  "experience": [
+    {
+      "title": "Enfermero/a Profesional - UTI",
+      "org": "Clinica de ejemplo",
+      "start": "2018",
+      "end": "2025",
+      "summary": "UTI adultos"
+    }
+  ],
+  "education": [
+    "Enfermero/a Profesional"
+  ],
+  "differentiators": [
+    "Experiencia en UTI"
+  ],
+  "reglas_puntaje": [
+    "Terapia intensiva y areas cerradas suman mucho.",
+    "CABA y Zona Sur = bien; zonas lejanas bajan el puntaje."
+  ],
+  "carta_reglas": "Describi la experiencia exactamente como figura en el perfil. No digas que es Licenciado si no lo es. No inventes nada."
+}

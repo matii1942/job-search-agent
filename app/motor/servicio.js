@@ -1,0 +1,390 @@
+// Todo lo que la ventana le puede pedir al motor. Lo usan el proceso principal de Electron (por IPC) y la linea de comandos.
+// secretos: { leer(nombre) -> string|null, guardar(nombre, valor) }   agenda: { aplicar(auto) -> string }
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import * as DB from './db.js';
+import { correr, esIntermediario, ofertasRecomendadas, RUBROS } from './agente.js';
+import { crearIA, PROVEEDORES } from './ia.js';
+import { probarGmail } from './fuentes/mail.js';
+import { armarMail, enviar, escribirCarta } from './postular.js';
+import { generar, sugerir, textoPdf } from './perfil.js';
+import { hoyISO } from './util.js';
+
+export class ErrorUsuario extends Error {}
+
+export const MOTORES = [
+  { motor: 'programacion', nombre: 'Programación y datos',
+    puestos: ['Desarrollador web', 'Full-stack', 'Analista de datos', 'SQL y bases de datos'],
+    fuentes: 'Get on Board, We Work Remotely, RemoteOK, páginas de empleo de empresas y tus alertas de LinkedIn, Bumeran, ZonaJobs, Computrabajo, Indeed y Torre.' },
+  { motor: 'enfermeria', nombre: 'Enfermería',
+    puestos: ['Enfermero/a profesional', 'Terapia intensiva', 'Guardia'],
+    fuentes: 'Concursos de los hospitales de la Ciudad de Buenos Aires y de la Provincia, y tus alertas de mail.' },
+];
+export const PROXIMAMENTE = ['Análisis de sistemas', 'Criminalística', 'Relaciones públicas', 'Marketing digital',
+  'Recursos humanos', 'Contabilidad', 'Ventas y atención al cliente', 'Administración', 'Diseño gráfico y UX', 'Logística', 'Docencia'];
+
+const POR_DEFECTO = {
+  nombre: '', proveedor: 'claude', gmailUser: '', cv: null, busquedas: [],
+  auto: { activa: true, hora1: '09:00', hora2: '15:00', dias: [true, true, true, true, true, true, true] },
+  limites: { consultora: 3, empresa: 3, puntaje: 70 },
+  avisarRepetidas: true, maxIA: 40, ultimaCorrida: null,
+};
+
+export function crearServicio({ datos, secretos, agenda = { aplicar: () => null }, crearIAFn = crearIA, fuentesFn = null }) {
+  mkdirSync(datos, { recursive: true });
+  const archivoCfg = join(datos, 'config.json');
+  const carpetaBusqueda = (id) => {
+    if (!/^[a-z]+-[0-9a-f]{6}$/.test(id)) throw new ErrorUsuario('Búsqueda inválida.');
+    const d = join(datos, 'busquedas', id);
+    mkdirSync(d, { recursive: true });
+    return d;
+  };
+
+  function leerCfg() {
+    const guardada = existsSync(archivoCfg) ? JSON.parse(readFileSync(archivoCfg, 'utf8')) : {};
+    const cfg = structuredClone(POR_DEFECTO);
+    for (const [k, v] of Object.entries(guardada)) {
+      cfg[k] = v && typeof v === 'object' && !Array.isArray(v) && cfg[k] && typeof cfg[k] === 'object' ? { ...cfg[k], ...v } : v;
+    }
+    return cfg;
+  }
+  function guardarCfg(cfg) {
+    writeFileSync(`${archivoCfg}.tmp`, JSON.stringify(cfg, null, 2));
+    renameSync(`${archivoCfg}.tmp`, archivoCfg);
+  }
+  const busqueda = (cfg, id) => {
+    const b = cfg.busquedas.find((x) => x.id === id);
+    if (!b) throw new ErrorUsuario('No existe esa búsqueda.');
+    return b;
+  };
+  const perfilDe = (b) => {
+    const f = join(carpetaBusqueda(b.id), 'perfil.json');
+    if (!existsSync(f)) throw new ErrorUsuario('Esta búsqueda todavía no tiene perfil: cargá tu CV en Configuración.');
+    return JSON.parse(readFileSync(f, 'utf8'));
+  };
+  const abrirDb = (b) => DB.abrir(join(carpetaBusqueda(b.id), 'ofertas.db'));
+  const conDb = (b, fn) => {
+    const db = abrirDb(b);
+    try { return fn(db); } finally { db.close(); }
+  };
+  const ia = (cfg, opcional = false) => {
+    const clave = secretos.leer(`api_${cfg.proveedor}`);
+    if (!clave) {
+      if (opcional) return null;
+      throw new ErrorUsuario(`Falta la API key de ${PROVEEDORES[cfg.proveedor].nombre}: cargala en Configuración.`);
+    }
+    return crearIAFn({ proveedor: cfg.proveedor, clave });
+  };
+  const gmail = (cfg) => (cfg.gmailUser && secretos.leer('gmail') ? { usuario: cfg.gmailUser, clave: secretos.leer('gmail') } : null);
+
+  function estado() {
+    const cfg = leerCfg();
+    return {
+      config: { ...cfg, busquedas: undefined },
+      busquedas: cfg.busquedas.map((b) => ({ ...b, tienePerfil: existsSync(join(carpetaBusqueda(b.id), 'perfil.json')),
+        info: MOTORES.find((m) => m.motor === b.motor) })),
+      claves: Object.fromEntries(Object.keys(PROVEEDORES).map((p) => [p, Boolean(secretos.leer(`api_${p}`))])),
+      gmail: Boolean(secretos.leer('gmail')),
+      motores: MOTORES, proximamente: PROXIMAMENTE, corrida: corrida.estado(), datos,
+    };
+  }
+
+  // -------------------------------------------------------------- corridas (una a la vez)
+  const corrida = {
+    activa: false, lineas: [], inicio: null, fin: null,
+    estado() { return { activa: this.activa, lineas: this.lineas.slice(-300), inicio: this.inicio, fin: this.fin }; },
+  };
+
+  async function buscar(soloId = null, log = null) {
+    if (corrida.activa) throw new ErrorUsuario('Ya hay una búsqueda en curso.');
+    Object.assign(corrida, { activa: true, lineas: [], inicio: new Date().toISOString(), fin: null });
+    const anotar = (t) => { corrida.lineas.push(String(t)); log?.(t); };
+    try {
+      const cfg = leerCfg();
+      const activas = cfg.busquedas.filter((b) => b.activa !== false && (!soloId || b.id === soloId));
+      if (!activas.length) anotar('No hay búsquedas activas.');
+      const iaCfg = ia(cfg, true);
+      if (!iaCfg) anotar('Sin API key: busca y filtra, pero no calcula puntajes.');
+      for (const b of activas) {
+        anotar(`== ${b.nombre} ==`);
+        let perfil;
+        try { perfil = perfilDe(b); } catch (e) { anotar(e.message); continue; }
+        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor) }));
+      }
+      const c = leerCfg();
+      c.ultimaCorrida = hoyISO();
+      guardarCfg(c);
+    } catch (e) {
+      anotar(`ERROR: ${e.message}`);
+    } finally {
+      corrida.activa = false;
+      corrida.fin = new Date().toISOString();
+    }
+    return corrida.estado();
+  }
+  async function conDbAsync(b, fn) {
+    const db = abrirDb(b);
+    try { return await fn(db); } finally { db.close(); }
+  }
+
+  // -------------------------------------------------------------- acciones
+  const acciones = {
+    estado: () => estado(),
+
+    guardarConfig: (body) => {
+      const cfg = leerCfg();
+      const cambioAuto = body.auto && JSON.stringify({ ...cfg.auto, ...body.auto }) !== JSON.stringify(cfg.auto);
+      for (const k of ['nombre', 'proveedor', 'gmailUser', 'limites', 'auto', 'avisarRepetidas', 'maxIA']) {
+        if (k in body) cfg[k] = body[k] && typeof body[k] === 'object' && !Array.isArray(body[k]) ? { ...cfg[k], ...body[k] } : body[k];
+      }
+      if (!PROVEEDORES[cfg.proveedor]) throw new ErrorUsuario('Proveedor de IA desconocido.');
+      guardarCfg(cfg);
+      return { ...estado(), aviso: cambioAuto ? agenda.aplicar(cfg.auto) : null };
+    },
+
+    guardarSecretos: (body) => {
+      for (const [k, v] of Object.entries(body)) {
+        if (k === 'gmail') secretos.guardar(k, String(v || '').replace(/\s/g, ''));
+        else if (k.startsWith('api_') && PROVEEDORES[k.slice(4)]) secretos.guardar(k, String(v || '').trim());
+      }
+      return estado();
+    },
+
+    probarIA: async () => {
+      try {
+        const r = await ia(leerCfg()).preguntar('Responde solo: OK', 50);
+        return { ok: true, respuesta: r.trim() };
+      } catch (e) {
+        throw new ErrorUsuario(e instanceof ErrorUsuario ? e.message : `La API key no funcionó: ${e.message}`);
+      }
+    },
+
+    probarGmail: async () => {
+      const g = gmail(leerCfg());
+      if (!g) throw new ErrorUsuario('Completá tu Gmail y la contraseña de aplicación.');
+      try {
+        await probarGmail(g.usuario, g.clave);
+        return { ok: true };
+      } catch (e) {
+        throw new ErrorUsuario(`Gmail no aceptó los datos: ${e.message}`);
+      }
+    },
+
+    cargarCv: async ({ archivo, datos: bytes }) => {
+      const nombre = basename(String(archivo || 'cv.pdf')).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+      if (!nombre.toLowerCase().endsWith('.pdf')) throw new ErrorUsuario('El CV tiene que ser un PDF.');
+      mkdirSync(join(datos, 'cvs'), { recursive: true });
+      const ruta = join(datos, 'cvs', nombre);
+      writeFileSync(ruta, Buffer.from(bytes));
+      let texto = '';
+      try { texto = await textoPdf(ruta); } catch { texto = ''; }
+      writeFileSync(join(datos, 'cv.txt'), texto);
+      const cfg = leerCfg();
+      cfg.cv = nombre;
+      guardarCfg(cfg);
+      let sugerencia = null;
+      const cliente = ia(cfg, true);
+      if (texto && cliente) {
+        try { sugerencia = await sugerir(cliente, texto); } catch (e) { sugerencia = { error: e.message }; }
+      }
+      return { archivo: nombre, leido: Boolean(texto), sugerencia };
+    },
+
+    agregarBusqueda: ({ motor, nombre, puestos }) => {
+      const info = MOTORES.find((m) => m.motor === motor);
+      if (!info) throw new ErrorUsuario('Esa carrera todavía no tiene motor de búsqueda.');
+      const cfg = leerCfg();
+      const id = `${motor}-${randomBytes(3).toString('hex')}`;
+      cfg.busquedas.push({ id, motor, nombre: nombre || info.nombre, activa: true, puestos: puestos?.length ? puestos : info.puestos });
+      guardarCfg(cfg);
+      return { ...estado(), id };
+    },
+
+    editarBusqueda: ({ id, ...cambios }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      for (const k of ['activa', 'puestos', 'nombre']) if (k in cambios) b[k] = cambios[k];
+      guardarCfg(cfg);
+      return estado();
+    },
+
+    quitarBusqueda: ({ id }) => {
+      const cfg = leerCfg();
+      busqueda(cfg, id);
+      cfg.busquedas = cfg.busquedas.filter((b) => b.id !== id);
+      guardarCfg(cfg);
+      return estado();
+    },
+
+    armarPerfil: async ({ id, preferencias }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      if (!cfg.cv) throw new ErrorUsuario('Primero cargá tu CV.');
+      const txt = join(datos, 'cv.txt');
+      const cvTexto = existsSync(txt) ? readFileSync(txt, 'utf8') : '';
+      if (!cvTexto) throw new ErrorUsuario('No pude leer el texto del CV (¿es un PDF escaneado?).');
+      const dir = carpetaBusqueda(b.id);
+      if (!b.cv) copyFileSync(join(datos, 'cvs', cfg.cv), join(dir, cfg.cv));
+      const cvArchivo = b.cv || cfg.cv;
+      try {
+        const p = await generar(ia(cfg), b.motor, { cvTexto, cvArchivo, puestos: b.puestos, nombre: cfg.nombre, preferencias });
+        writeFileSync(join(dir, 'perfil.json'), JSON.stringify(p, null, 2));
+      } catch (e) {
+        throw new ErrorUsuario(e instanceof ErrorUsuario ? e.message : `No pude armar el perfil: ${e.message}`);
+      }
+      return estado();
+    },
+
+    cvDeBusqueda: ({ id, archivo, datos: bytes }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const nombre = basename(String(archivo || '')).replace(/[^\w.\- ]/g, '_').slice(0, 120);
+      if (!nombre.toLowerCase().endsWith('.pdf')) throw new ErrorUsuario('El CV tiene que ser un PDF.');
+      const dir = carpetaBusqueda(b.id);
+      writeFileSync(join(dir, nombre), Buffer.from(bytes));
+      const f = join(dir, 'perfil.json');
+      if (existsSync(f)) {
+        const p = JSON.parse(readFileSync(f, 'utf8'));
+        p.identity = { ...(p.identity || {}), cv_files: { es: nombre, en: nombre } };
+        writeFileSync(f, JSON.stringify(p, null, 2));
+      }
+      b.cv = nombre;
+      guardarCfg(cfg);
+      return estado();
+    },
+
+    // Trae perfil.json, ofertas.db, CVs y cartas de una carpeta de los agentes de Python.
+    importarCarpeta: ({ id, carpeta }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const origen = resolve(String(carpeta || ''));
+      if (!existsSync(join(origen, 'perfil.json'))) throw new ErrorUsuario('En esa carpeta no hay un perfil.json del agente.');
+      const dir = carpetaBusqueda(b.id);
+      const traidos = [];
+      for (const f of ['perfil.json', 'ofertas.db']) {
+        if (existsSync(join(origen, f))) { copyFileSync(join(origen, f), join(dir, f)); traidos.push(f); }
+      }
+      for (const f of readdirSync(origen).filter((x) => x.toLowerCase().endsWith('.pdf'))) {
+        copyFileSync(join(origen, f), join(dir, f));
+        traidos.push(f);
+      }
+      if (existsSync(join(origen, 'cartas'))) { cpSync(join(origen, 'cartas'), join(dir, 'cartas'), { recursive: true }); traidos.push('cartas/'); }
+      conDb(b, () => null); // agrega las columnas nuevas a la base importada
+      return { ...estado(), traidos };
+    },
+
+    buscar: ({ id } = {}) => {
+      if (corrida.activa) throw new ErrorUsuario('Ya hay una búsqueda en curso.');
+      buscar(id || null); // sigue en segundo plano; la ventana consulta "corrida"
+      return corrida.estado();
+    },
+
+    corrida: () => corrida.estado(),
+
+    ofertas: ({ id }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      return { ofertas: conDb(b, (db) => ofertasRecomendadas(db, b.motor, {
+        puntajeMin: cfg.limites.puntaje, topes: cfg.limites, avisarRepetidas: cfg.avisarRepetidas })) };
+    },
+
+    escribirCarta: async ({ id, n }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const perfil = perfilDe(b);
+      const cliente = ia(cfg);
+      return conDbAsync(b, async (db) => {
+        const f = DB.fila(db, n);
+        const a = JSON.parse(f.analisis || '{}');
+        let carta;
+        try {
+          carta = await escribirCarta(cliente, perfil, { empresa: f.empresa, titulo: f.titulo, descripcion: f.descripcion || '' }, a,
+            esIntermediario(b.motor, f.empresa, a));
+        } catch (e) {
+          throw new ErrorUsuario(`No pude escribir la carta: ${e.message}`);
+        }
+        db.prepare('UPDATE ofertas SET carta=? WHERE rowid=?').run(JSON.stringify(carta), n);
+        return { carta };
+      });
+    },
+
+    enviarMail: async ({ id, n, destino, asunto, cuerpo }) => {
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(destino || ''))) throw new ErrorUsuario('El mail de destino no es válido.');
+      if (!asunto || !cuerpo) throw new ErrorUsuario('Falta el asunto o el texto del mail.');
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const perfil = perfilDe(b);
+      const g = gmail(cfg);
+      if (!g) throw new ErrorUsuario('Falta conectar Gmail en Configuración.');
+      return conDbAsync(b, async (db) => {
+        const f = DB.fila(db, n);
+        const a = JSON.parse(f.analisis || '{}');
+        const idioma = ['en', 'es'].includes(a.idioma_cv) ? a.idioma_cv : 'es';
+        const cvs = perfil.identity?.cv_files || {};
+        const cv = join(carpetaBusqueda(b.id), basename(cvs[idioma] || cvs.es || cvs.en || ''));
+        if (!existsSync(cv) || !cv.toLowerCase().endsWith('.pdf')) throw new ErrorUsuario('No encuentro el CV de esta búsqueda: cargalo de nuevo en Ajustes.');
+        try {
+          await enviar(armarMail(g.usuario, destino, asunto, cuerpo, cv), g);
+        } catch (e) {
+          throw new ErrorUsuario(`No se pudo enviar: ${e.message}`);
+        }
+        DB.marcar(db, n, 'postulada', 'Mail');
+        return { ok: true, cv: basename(cv) };
+      });
+    },
+
+    marcar: ({ id, n, estado: est, via }) => {
+      const b = busqueda(leerCfg(), id);
+      conDb(b, (db) => DB.marcar(db, n, est, via || null));
+      return { ok: true };
+    },
+
+    postulaciones: ({ id }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      return conDb(b, (db) => {
+        const ps = DB.postulaciones(db);
+        const consultoras = {};
+        for (const p of ps) {
+          if (esIntermediario(b.motor, p.empresa) && p.dias !== null && p.dias <= 30) consultoras[p.empresa] = (consultoras[p.empresa] || 0) + 1;
+        }
+        return { postulaciones: ps, consultoras, limites: cfg.limites };
+      });
+    },
+
+    registrarPostulacion: ({ id, empresa, titulo, via, url }) => {
+      if (!String(empresa || '').trim() || !String(titulo || '').trim()) throw new ErrorUsuario('Completá empresa y puesto.');
+      const b = busqueda(leerCfg(), id);
+      conDb(b, (db) => DB.registrarExterna(db, empresa.trim(), titulo.trim(), via || 'Otro', url || ''));
+      return acciones.postulaciones({ id });
+    },
+
+    actualizarPostulacion: ({ id, n, estado: est, paso }) => {
+      const b = busqueda(leerCfg(), id);
+      conDb(b, (db) => DB.actualizarPostulacion(db, n, { estado: est, paso }));
+      return acciones.postulaciones({ id });
+    },
+
+    seguimiento: async ({ id, n }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const p = conDb(b, (db) => DB.postulaciones(db)).find((x) => x.n === n);
+      if (!p) throw new ErrorUsuario('No existe esa postulación.');
+      const texto = await ia(cfg).preguntar(
+        `Escribí un mensaje de seguimiento corto (4 a 6 líneas), amable y profesional, de ${cfg.nombre || 'el candidato'} `
+        + `para ${p.empresa}, sobre su postulación al puesto '${p.titulo}' enviada el ${p.fecha}. `
+        + 'Que reafirme el interés y pregunte por los próximos pasos. Sin corchetes ni datos inventados. '
+        + 'Respondé solo el texto del mensaje.', 1500);
+      return { mensaje: texto.trim() };
+    },
+  };
+
+  async function llamar(nombre, body = {}) {
+    const fn = acciones[nombre];
+    if (!fn) throw new ErrorUsuario('Acción desconocida.');
+    return fn(body || {});
+  }
+
+  return { llamar, buscar, leerCfg, guardarCfg, estado, rubros: Object.keys(RUBROS) };
+}

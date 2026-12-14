@@ -1,0 +1,125 @@
+{
+  "_comment": "Perfil de EJEMPLO. Copialo como perfil.json y completalo con tus datos. perfil.json esta en .gitignore.",
+  "identity": {
+    "name": "Alex Example",
+    "location": "Buenos Aires, Argentina",
+    "timezone": "UTC-3",
+    "email": "alex@example.com",
+    "phone": "+54 11 0000-0000",
+    "linkedin": "https://linkedin.com/in/example",
+    "github": "https://github.com/example",
+    "portfolio": "https://example.com",
+    "languages": {
+      "spanish": "native",
+      "english": "B2"
+    },
+    "cv_files": {
+      "en": "CV-EN.pdf",
+      "es": "CV-ES.pdf"
+    }
+  },
+  "target": {
+    "roles_primary": [
+      "Full Stack Developer (TypeScript/React/Node)",
+      "Frontend Developer (React)",
+      "QA Automation Engineer"
+    ],
+    "roles_secondary": [
+      "Backend Developer (Python/Django)"
+    ],
+    "seniority": [
+      "junior",
+      "semi-senior"
+    ],
+    "experience_filter": {
+      "max_years_required": 99
+    },
+    "modality": {
+      "accept": [
+        "remote",
+        "hybrid"
+      ],
+      "reject": [
+        "onsite"
+      ]
+    },
+    "markets": {
+      "priority": "international",
+      "fallback": "argentina"
+    },
+    "salary_min": {
+      "argentina_usd_month": 1000,
+      "international_usd_month": 2000
+    },
+    "residency": {
+      "country": "Argentina",
+      "reject_if_requires_residency_elsewhere": true
+    }
+  },
+  "skills": {
+    "core": {
+      "TypeScript": "strong",
+      "React": "strong",
+      "Node.js": "strong",
+      "PostgreSQL": "solid"
+    },
+    "solid": {
+      "Python": "solid",
+      "Docker": "solid",
+      "Selenium": "solid"
+    }
+  },
+  "evidence": [
+    {
+      "name": "Proyecto de ejemplo",
+      "url": "https://github.com/example/project",
+      "stack": [
+        "TypeScript",
+        "React",
+        "Node.js"
+      ],
+      "highlights": [
+        "API REST con tests automatizados",
+        "Deploy con CI"
+      ],
+      "best_for": [
+        "full stack",
+        "backend"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "title": "Freelance Full Stack Developer",
+      "org": "Cliente",
+      "start": "2025",
+      "end": "present",
+      "summary": "Sitio y API para un cliente"
+    }
+  ],
+  "education": [
+    "Tecnicatura en Programacion"
+  ],
+  "differentiators": [
+    "Tests como parte del trabajo",
+    "Ingles B2"
+  ],
+  "scoring_hints": {
+    "boost": [
+      "TypeScript + React",
+      "valoran testing"
+    ],
+    "penalize": [
+      "stacks centrales fuera del perfil"
+    ],
+    "transferable": "TypeORM~Prisma, Vue~React, GCP~AWS"
+  },
+  "reglas_puntaje": [
+    "Solo acepta remoto o hibrido con maximo 2 dias en oficina.",
+    "Prioridad: mercado internacional."
+  ],
+  "prefiltro": {
+    "siempre_incluir": []
+  },
+  "carta_reglas": "Describi la experiencia exactamente como figura en el perfil. No inventes nada."
+}
