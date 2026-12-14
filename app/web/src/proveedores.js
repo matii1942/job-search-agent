@@ -1,0 +1,41 @@
+// Textos de los proveedores de IA (los mismos del diseño).
+export const PROVEEDORES = [
+  { id: 'claude', nombre: 'Claude', tag: 'Recomendado', tagClase: 'azul', placeholder: 'sk-ant-…', url: 'https://platform.claude.com',
+    nota: 'La opción más precisa para leer ofertas y escribir cartas. Se paga por uso: centavos por día.', aviso: '',
+    costo: 'Crear la key es gratis; lo que se paga es el uso, con crédito que cargás en la consola. El uso diario cuesta centavos. Si tenés plan Max o Team de Claude, ese plan incluye crédito mensual para la API.',
+    pasos: [
+      ['Entrá a la consola de Claude', 'Abrí platform.claude.com (Claude Console) y creá una cuenta, o iniciá sesión si ya tenés una.'],
+      ['Cargá crédito', 'En Billing, agregá saldo. Con 5 dólares alcanza para mucho tiempo de búsquedas.'],
+      ['Creá la key', 'Tocá "Get API key" o andá a API Keys y elegí "Create Key". Ponele un nombre, por ejemplo "job-search-agent".'],
+      ['Copiala enseguida', 'Se muestra una sola vez. Empieza con sk-ant-. Si la perdés, borrala y creá otra.'],
+      ['Pegala en la app', 'Volvé a la configuración y pegala en "API key de Claude". Queda guardada solo en tu compu.'],
+    ] },
+  { id: 'gemini', nombre: 'Gemini', tag: 'Gratis', tagClase: 'verde', placeholder: 'AIza…', url: 'https://aistudio.google.com',
+    nota: 'Gratis con límites diarios. La key se crea en Google AI Studio.',
+    aviso: 'En el plan gratis, Google puede usar lo que envía la app (incluido tu CV) para mejorar sus productos.',
+    costo: 'El plan gratis no pide tarjeta y tiene límites por minuto y por día. En ese plan, Google puede usar lo que envía la app (incluido tu CV) para mejorar sus productos.',
+    pasos: [
+      ['Entrá a Google AI Studio', 'Abrí aistudio.google.com e iniciá sesión con tu cuenta de Google.'],
+      ['Creá la key', 'Tocá "Get API key" y después "Create API key". Si te pide un proyecto, aceptá el que propone.'],
+      ['Copiala', 'Empieza con AIza. Guardala en un lugar seguro.'],
+      ['Pegala en la app', 'Volvé a la configuración, elegí Gemini y pegala en "API key de Gemini".'],
+    ] },
+  { id: 'groq', nombre: 'Groq', tag: 'Gratis', tagClase: 'verde', placeholder: 'gsk_…', url: 'https://console.groq.com',
+    nota: 'Gratis y sin tarjeta, con un límite diario de consultas que alcanza para el uso normal.', aviso: '',
+    costo: 'Gratis y sin tarjeta, con un límite diario de consultas. Si llegás al límite no te cobran: la app sigue en la próxima búsqueda.',
+    pasos: [
+      ['Creá una cuenta en Groq', 'Abrí console.groq.com y registrate. No hace falta tarjeta.'],
+      ['Creá la key', 'Andá a "API Keys", tocá "Create API Key" y ponele un nombre, por ejemplo "job-search-agent".'],
+      ['Copiala enseguida', 'Empieza con gsk_. Puede que no se vuelva a mostrar: si la perdés, creá otra.'],
+      ['Pegala en la app', 'Volvé a la configuración, elegí Groq y pegala en "API key de Groq".'],
+    ] },
+  { id: 'openrouter', nombre: 'OpenRouter', tag: 'Gratis', tagClase: 'verde', placeholder: 'sk-or-…', url: 'https://openrouter.ai',
+    nota: 'Modelos gratis como DeepSeek, con pocas consultas por día. Ideal para probar la app.', aviso: '',
+    costo: 'La app usa solo modelos gratis, como DeepSeek. Sin cargar crédito tenés 50 consultas por día; si alguna vez cargás 10 dólares, sube a 1.000 por día.',
+    pasos: [
+      ['Creá una cuenta en OpenRouter', 'Abrí openrouter.ai y registrate.'],
+      ['Creá la key', 'Andá a "Keys", tocá "Create Key" y ponele un nombre, por ejemplo "job-search-agent".'],
+      ['Copiala enseguida', 'Empieza con sk-or-. Se muestra una sola vez.'],
+      ['Pegala en la app', 'Volvé a la configuración, elegí OpenRouter y pegala en "API key de OpenRouter".'],
+    ] },
+];

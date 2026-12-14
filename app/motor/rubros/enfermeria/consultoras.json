@@ -1,0 +1,27 @@
+{
+  "_comment": "Agencias y prestadoras: el agente limita cuantas ofertas de cada una te recomienda.",
+  "limites": {
+    "por_consultora": 3,
+    "por_empresa_directa": 4,
+    "ventana_dias": 30
+  },
+  "reclutadoras_y_staffing": [
+    "Randstad",
+    "Adecco",
+    "Manpower",
+    "Bayton",
+    "Grupo Clave",
+    "HR Performance",
+    "IRT"
+  ],
+  "staff_augmentation_y_nearshore": [],
+  "plataformas_de_talento": [],
+  "palabras_clave": [
+    "staffing",
+    "reclut",
+    "consultora",
+    "recursos humanos",
+    "rrhh",
+    "headhunt"
+  ]
+}

@@ -1,0 +1,136 @@
+// Una busqueda completa: recolectar, prefiltrar, guardar, puntuar con IA.
+import * as programacion from './rubros/programacion.js';
+import * as enfermeria from './rubros/enfermeria.js';
+import { leerAlertas } from './fuentes/mail.js';
+import * as DB from './db.js';
+import { mailsDeContacto as mailsDe, rellenar } from './postular.js';
+import { ahoraISO, hoyISO, jsonDeRespuesta, norm } from './util.js';
+
+export const RUBROS = { programacion, enfermeria };
+
+export function rubro(motor) {
+  const r = RUBROS[motor];
+  if (!r) throw new Error(`motor desconocido: ${motor}`);
+  return r;
+}
+
+// ------------------------------------------------------------------ consultoras / intermediarios
+export function esIntermediario(motor, empresa, analisis = null) {
+  const c = rubro(motor).CONSULTORAS;
+  const nombres = new Set(['reclutadoras_y_staffing', 'staff_augmentation_y_nearshore', 'plataformas_de_talento']
+    .flatMap((k) => c[k] || []).map(norm));
+  const claves = (c.palabras_clave || []).map(norm);
+  const e = norm(empresa);
+  if ([...nombres].some((n) => e === n || e.startsWith(`${n} `))) return true;
+  if (claves.some((k) => e.includes(k))) return true;
+  return Boolean(analisis?.es_intermediario);
+}
+
+// ------------------------------------------------------------------ puntaje
+export async function puntuar(ia, motor, perfil, o) {
+  const r = rubro(motor);
+  const corto = Object.fromEntries(r.CAMPOS_PERFIL.filter((k) => k in perfil).map((k) => [k, perfil[k]]));
+  const reglas = (perfil.reglas_puntaje || []).map((x) => `- ${x}`).join('\n') || '- (sin reglas extra)';
+  const texto = await ia.preguntar(rellenar(r.PROMPT, {
+    hoy: hoyISO(), reglas_perfil: reglas, perfil: JSON.stringify(corto), empresa: o.empresa, titulo: o.titulo,
+    ubicacion: o.ubicacion, extra: JSON.stringify(o.extra || {}), descripcion: (o.descripcion || '').slice(0, 6000),
+  }), 6000);
+  return jsonDeRespuesta(texto);
+}
+
+// ------------------------------------------------------------------ corrida
+// opciones: { motor, perfil, db, ia (o null = sin IA), gmail: {usuario, clave}, maxIA, log }
+export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null }) {
+  const r = rubro(motor);
+  const prefiltro = r.crearPrefiltro(perfil);
+  log('Buscando ofertas...');
+  const fuentes = fuentesFijas || r.fuentes({ log });
+  const mailCfg = r.EMPRESAS.alertas_mail || {};
+  if (fuentesFijas) {
+    // pruebas: solo las fuentes indicadas
+  } else if (mailCfg.activo && gmail?.usuario && gmail?.clave) {
+    fuentes.push(['alertas de Gmail', () => leerAlertas({ ...gmail, dias: mailCfg.dias || 3 })]);
+  } else if (mailCfg.activo) {
+    log('  alertas de Gmail: no conectado (se saltea)');
+  }
+  const vistas = new Map();
+  for (const [nombre, fn] of fuentes) {
+    try {
+      const ofs = await fn();
+      for (const o of ofs) vistas.set(o.id, o);
+      log(`  ${nombre}: ${ofs.length}`);
+    } catch (e) { // una fuente caida no frena el resto
+      const causa = e.cause?.code ? ` (${e.cause.code})` : '';
+      log(`  ${nombre}: ERROR ${e.message === 'fetch failed' ? 'no se pudo conectar' : e.message}${causa}`);
+    }
+  }
+  const ya = DB.idsVistos(db);
+  const nuevas = [...vistas.values()].filter((o) => !ya.has(o.id));
+  log(`${vistas.size} ofertas, ${nuevas.length} nuevas`);
+  const ahora = ahoraISO();
+  let nOk = 0;
+  for (const o of nuevas) {
+    const [pasa, motivo] = prefiltro(o);
+    nOk += pasa;
+    DB.insertar(db, o, pasa, motivo, ahora);
+  }
+  const candidatas = DB.pendientes(db);
+  log(`${nOk} nuevas pasan el filtro; ${candidatas.length} esperan puntaje`);
+  const resumen = { total: vistas.size, nuevas: nuevas.length, pasan: nOk, puntuadas: 0, errores: 0 };
+  if (!ia) {
+    log('Sin IA configurada: no se calculan puntajes.');
+    return resumen;
+  }
+  const lote = candidatas.slice(0, maxIA);
+  for (let i = 0; i < lote.length; i += 1) {
+    const o = lote[i];
+    try {
+      const a = await puntuar(ia, motor, perfil, o);
+      DB.guardarPuntaje(db, o.id, a);
+      resumen.puntuadas += 1;
+      log(`  [${i + 1}/${lote.length}] ${String(a.puntaje).padStart(3)}  ${o.empresa}: ${o.titulo}`);
+    } catch (e) {
+      resumen.errores += 1;
+      log(`  [${i + 1}/${lote.length}] ERROR puntuando ${o.titulo}: ${e.message}`);
+      if (/429|límite/.test(e.message)) {
+        log('Se alcanzó el límite de la IA: el resto se puntúa en la próxima búsqueda.');
+        resumen.cortada = true;
+        return resumen;
+      }
+      if (resumen.errores >= 3 && resumen.errores === i + 1) {
+        log('Las primeras 3 fallaron: corto para no gastar crédito. Revisá la API key en Configuración.');
+        resumen.cortada = true;
+        return resumen;
+      }
+    }
+  }
+  if (candidatas.length > maxIA) log(`${candidatas.length - maxIA} ofertas quedan para la próxima corrida (tope ${maxIA}).`);
+  return resumen;
+}
+
+// ------------------------------------------------------------------ vistas para la app
+export function ofertasRecomendadas(db, motor, { puntajeMin = 70, topes = { consultora: 3, empresa: 3 }, avisarRepetidas = true } = {}) {
+  const hoy = hoyISO();
+  const filas = db.prepare(`SELECT rowid AS n, * FROM ofertas WHERE puntaje >= ?
+    AND (estado IS NULL OR estado NOT IN ('postulada', 'descartada')) ORDER BY puntaje DESC, visto_en DESC`).all(puntajeMin);
+  return filas.map((f) => {
+    const a = JSON.parse(f.analisis || '{}');
+    const inter = esIntermediario(motor, f.empresa, a);
+    const fechaLimite = motor === 'enfermeria' ? (a.fecha_limite || null) : null;
+    return {
+      n: f.n, empresa: f.empresa, titulo: f.titulo, ubicacion: f.ubicacion || '', url: f.url || '', fuente: f.fuente,
+      puntaje: f.puntaje, visto: (f.visto_en || '').slice(0, 10),
+      motivos: a.motivos || [], faltantes: a.faltantes || [], alertas: a.alertas || [],
+      destacar: a.proyecto_a_destacar || '', modalidad: a.modalidad || a.contrato || '', mercado: a.mercado || a.zona || '',
+      comoPostular: a.como_postular || '',
+      mails: mailsDe(f.descripcion), consultora: inter,
+      tope: { usadas: DB.postulacionesAEmpresa(db, f.empresa, 30), maximo: inter ? topes.consultora : topes.empresa },
+      previas: avisarRepetidas ? DB.postulacionesPrevias(db, f.empresa, f.titulo, f.id) : [],
+      cierre: fechaLimite,
+      diasCierre: fechaLimite ? Math.round((Date.parse(fechaLimite) - Date.parse(hoy)) / 86400000) : null,
+      carta: f.carta ? JSON.parse(f.carta) : null,
+      descripcion: (f.descripcion || '').slice(0, 4000),
+    };
+  });
+}
+

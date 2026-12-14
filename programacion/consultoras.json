@@ -1,7 +1,7 @@
 {
   "_comment": "Intermediarios: empresas que no contratan para si mismas sino que reclutan o ubican gente en clientes. El agente limita cuantas ofertas de cada una te recomienda. Podes agregar nombres a cualquier lista.",
   "limites": {
-    "por_consultora": 2,
+    "por_consultora": 3,
     "por_empresa_directa": 3,
     "ventana_dias": 30,
     "_nota": "Maximo de ofertas recomendadas (y despues de postulaciones) por empresa dentro de la ventana de dias."

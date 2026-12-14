@@ -10,7 +10,7 @@ Flujo:
 
 Uso:
   pip install anthropic requests
-  export ANTHROPIC_API_KEY=...
+  export ANTHROPIC_API_KEY=...      # o JSA_PROVEEDOR=gemini|groq|openrouter con su key (ver llm.py)
   python agente.py                 # corrida normal
   python agente.py --sin-llm       # solo busca y prefiltra (gratis, para probar)
   python agente.py --max-llm 20    # tope de ofertas a puntuar por corrida
@@ -27,8 +27,12 @@ from pathlib import Path
 
 import requests
 
+from llm import crear_cliente, modelo_por_defecto
+
 BASE = Path(__file__).parent
-_PERFIL_PATH = BASE / "perfil.json"
+# JSA_DATOS: carpeta de datos del usuario (perfil, CVs, base, cartas, reporte). La usa la app de escritorio.
+DATOS = Path(os.environ.get("JSA_DATOS") or BASE)
+_PERFIL_PATH = DATOS / "perfil.json"
 if not _PERFIL_PATH.exists():
     print("No encontre perfil.json: uso perfil.example.json. Copialo como perfil.json y completalo con tus datos.")
     _PERFIL_PATH = BASE / "perfil.example.json"
@@ -36,9 +40,13 @@ PERFIL = json.loads(_PERFIL_PATH.read_text(encoding="utf-8"))
 REGLAS_PERFIL = "\n".join(f"- {r}" for r in PERFIL.get("reglas_puntaje", [])) or "- (sin reglas extra)"
 EMPRESAS = json.loads((BASE / "empresas.json").read_text(encoding="utf-8"))
 CONSULTORAS = json.loads((BASE / "consultoras.json").read_text(encoding="utf-8"))
-DB = BASE / "ofertas.db"
+# La app de escritorio puede cambiar los topes sin tocar consultoras.json
+for _k, _env in (("por_consultora", "JSA_TOPE_CONSULTORA"), ("por_empresa_directa", "JSA_TOPE_EMPRESA")):
+    if os.environ.get(_env, "").isdigit():
+        CONSULTORAS.setdefault("limites", {})[_k] = int(os.environ[_env])
+DB = DATOS / "ofertas.db"
 AREA = "Enfermería" if "enfermer" in BASE.name.lower() else "Programación"
-MODELO = "claude-haiku-5-5"   # barato para scoring; cambialo si queres mas calidad
+MODELO = modelo_por_defecto()   # se cambia con JSA_PROVEEDOR / JSA_MODELO (ver llm.py)
 UMBRAL_REPORTE = 60
 DEBUG_MAIL = False
 HEADERS = {"User-Agent": "job-search-agent/0.1 (personal use)"}
@@ -443,11 +451,10 @@ def marcar_por_texto(con, texto):
 
 def etapa2(con, numeros, enviar_mail):
     """Genera la carta de cada oferta; si enviar_mail, la manda por mail tras confirmar con 's'."""
-    import anthropic
     from postular_mail import mails_de_contacto, escribir_carta, armar_mail, enviar, confirmar
-    cliente = anthropic.Anthropic()
+    cliente = crear_cliente()
     lim = CONSULTORAS.get("limites", {})
-    carpeta = BASE / "cartas"
+    carpeta = DATOS / "cartas"
     carpeta.mkdir(exist_ok=True)
     for n in numeros:
         o, a = _fila_oferta(con, n)
@@ -481,7 +488,7 @@ def etapa2(con, numeros, enviar_mail):
                 if r.isdigit() and 1 <= int(r) <= len(mails):
                     destino = mails[int(r) - 1]
         idioma = a.get("idioma_cv", "en") if a.get("idioma_cv") in ("en", "es") else "en"
-        cv = BASE / PERFIL["identity"]["cv_files"][idioma]
+        cv = DATOS / PERFIL["identity"]["cv_files"][idioma]
         if enviar_mail and not cv.exists():
             print(f"  Falta el CV: copia {cv.name} en la carpeta del agente.")
             continue
@@ -641,7 +648,7 @@ h3{{font-size:.8rem;text-transform:uppercase;color:#59636e;margin:.8rem 0 .2rem}
 <p class="meta">Cuando te postules a una, marcala con <code>python agente.py --postule NUMERO</code> (el #numero de cada tarjeta).</p><p>{len(principales)} recomendadas ({len(filas)} con puntaje ≥ {UMBRAL_REPORTE}, limitadas por empresa). Generado {dt.datetime.now():%d/%m/%Y %H:%M}.</p>
 {''.join(tarjetas) or '<p>Sin ofertas nuevas sobre el umbral.</p>'}
 </body></html>"""
-    (BASE / "reporte.html").write_text(pagina, encoding="utf-8")
+    (DATOS / "reporte.html").write_text(pagina, encoding="utf-8")
     return len(principales)
 
 
@@ -732,8 +739,7 @@ def main():
             print(f"  - {o['empresa']}: {o['titulo']} ({o['ubicacion']})")
         return
 
-    import anthropic
-    cliente = anthropic.Anthropic()
+    cliente = crear_cliente()
     errores = 0
     for i, o in enumerate(candidatas[: args.max_llm], 1):
         try:
@@ -755,7 +761,7 @@ def main():
               "se puntuan en la proxima.")
 
     n = reporte(con)
-    print(f"Reporte: {BASE / 'reporte.html'} ({n} ofertas recomendadas)")
+    print(f"Reporte: {DATOS / 'reporte.html'} ({n} ofertas recomendadas)")
 
 
 if __name__ == "__main__":
