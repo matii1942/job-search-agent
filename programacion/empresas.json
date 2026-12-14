@@ -1,0 +1,47 @@
+{
+  "_comment": "Tokens de cada empresa en su ATS (la parte final de la URL de su pagina de empleos: boards.greenhouse.io/<token>, jobs.lever.co/<token>, jobs.ashbyhq.com/<token>). Es una lista inicial: si un token da 404 el script lo avisa y sigue. Agrega las empresas que te interesen.",
+  "greenhouse": [
+    "gitlab",
+    "vercel",
+    "airtable",
+    "datadog"
+  ],
+  "lever": [
+    "palantir"
+  ],
+  "ashby": [
+    "supabase",
+    "ramp",
+    "linear"
+  ],
+  "getonbrd_queries": [
+    "react",
+    "typescript",
+    "node",
+    "fullstack",
+    "frontend",
+    "qa automation",
+    "django",
+    "sql",
+    "data analyst",
+    "salud"
+  ],
+  "weworkremotely_categorias": [
+    "remote-full-stack-programming-jobs",
+    "remote-front-end-programming-jobs",
+    "remote-back-end-programming-jobs"
+  ],
+  "remoteok_tags": [
+    "react",
+    "node",
+    "typescript",
+    "qa",
+    "sql",
+    "healthcare"
+  ],
+  "alertas_mail": {
+    "activo": true,
+    "dias": 3,
+    "_comment": "Lee alertas de LinkedIn, ZonaJobs, Bumeran y Computrabajo de los ultimos N dias. Requiere GMAIL_USER y GMAIL_APP_PASSWORD."
+  }
+}
