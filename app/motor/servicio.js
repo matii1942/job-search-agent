@@ -10,6 +10,7 @@ import { probarGmail } from './fuentes/mail.js';
 import { armarMail, enviar, escribirCarta } from './postular.js';
 import { generar, sugerir, textoPdf } from './perfil.js';
 import { hoyISO } from './util.js';
+import { CARRERAS } from './rubros/carreras.js';
 
 export class ErrorUsuario extends Error {}
 
@@ -21,8 +22,9 @@ export const MOTORES = [
     puestos: ['Enfermero/a profesional', 'Terapia intensiva', 'Guardia'],
     fuentes: 'Concursos de los hospitales de la Ciudad de Buenos Aires y de la Provincia, y tus alertas de mail.' },
 ];
-export const PROXIMAMENTE = ['Análisis de sistemas', 'Criminalística', 'Relaciones públicas', 'Marketing digital',
-  'Recursos humanos', 'Contabilidad', 'Ventas y atención al cliente', 'Administración', 'Diseño gráfico y UX', 'Logística', 'Docencia'];
+for (const [motor, c] of Object.entries(CARRERAS)) MOTORES.push({ motor, nombre: c.nombre, puestos: c.puestos, fuentes: c.fuentes, nota: c.nota || '' });
+MOTORES.push({ motor: 'otro', nombre: 'Otra carrera', puestos: [], fuentes: 'Get on Board y tus alertas de mail, con los puestos que escribas.', otro: true });
+export const PROXIMAMENTE = [];
 
 const POR_DEFECTO = {
   nombre: '', proveedor: 'claude', gmailUser: '', cv: null, busquedas: [],
@@ -110,7 +112,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         anotar(`== ${b.nombre} ==`);
         let perfil;
         try { perfil = perfilDe(b); } catch (e) { anotar(e.message); continue; }
-        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor) }));
+        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b }));
       }
       const c = leerCfg();
       c.ultimaCorrida = hoyISO();
@@ -186,7 +188,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       let sugerencia = null;
       const cliente = ia(cfg, true);
       if (texto && cliente) {
-        try { sugerencia = await sugerir(cliente, texto); } catch (e) { sugerencia = { error: e.message }; }
+        try { sugerencia = await sugerir(cliente, texto, MOTORES); } catch (e) { sugerencia = { error: e.message }; }
       }
       return { archivo: nombre, leido: Boolean(texto), sugerencia };
     },
@@ -194,8 +196,10 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     agregarBusqueda: ({ motor, nombre, puestos }) => {
       const info = MOTORES.find((m) => m.motor === motor);
       if (!info) throw new ErrorUsuario('Esa carrera todavía no tiene motor de búsqueda.');
+      if (motor === 'otro' && (!String(nombre || '').trim() || !puestos?.length)) throw new ErrorUsuario('Escribí el nombre de la carrera y al menos un puesto.');
       const cfg = leerCfg();
       const id = `${motor}-${randomBytes(3).toString('hex')}`;
+      if (motor !== 'otro' && cfg.busquedas.some((x) => x.motor === motor)) throw new ErrorUsuario(`Ya tenés una búsqueda de ${info.nombre}.`);
       cfg.busquedas.push({ id, motor, nombre: nombre || info.nombre, activa: true, puestos: puestos?.length ? puestos : info.puestos });
       guardarCfg(cfg);
       return { ...estado(), id };

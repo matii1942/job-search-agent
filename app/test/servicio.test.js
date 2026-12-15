@@ -50,8 +50,15 @@ test('configuración, claves y búsquedas', async () => {
   e = await s.llamar('agregarBusqueda', { motor: 'programacion' });
   assert.equal(e.busquedas.length, 1);
   assert.equal(e.busquedas[0].tienePerfil, false);
-  await assert.rejects(s.llamar('agregarBusqueda', { motor: 'criminalistica' }), /todavía no/);
-  e = await s.llamar('editarBusqueda', { id: e.id, activa: false });
+  await assert.rejects(s.llamar('agregarBusqueda', { motor: 'astrologia' }), /todavía no/);
+  await assert.rejects(s.llamar('agregarBusqueda', { motor: 'programacion' }), /Ya tenés/);
+  await assert.rejects(s.llamar('agregarBusqueda', { motor: 'otro', nombre: 'Trabajo social' }), /al menos un puesto/);
+  const crim = await s.llamar('agregarBusqueda', { motor: 'criminalistica' });
+  assert.equal(crim.busquedas.find((b) => b.id === crim.id).info.nombre, 'Criminalística');
+  const otra = await s.llamar('agregarBusqueda', { motor: 'otro', nombre: 'Trabajo social', puestos: ['Trabajador social'] });
+  assert.equal(otra.busquedas.find((b) => b.id === otra.id).nombre, 'Trabajo social');
+  const prog = e.busquedas[0].id;
+  e = await s.llamar('editarBusqueda', { id: prog, activa: false });
   assert.equal(e.busquedas[0].activa, false);
 });
 

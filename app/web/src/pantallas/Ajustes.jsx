@@ -23,7 +23,6 @@ export default function Ajustes({ estado, setEstado, ir, avisar }) {
   const nDias = cfg.auto.dias.filter(Boolean).length;
   const cuando = nDias === 7 ? 'todos los días' : nDias === 5 && cfg.auto.dias.slice(0, 5).every(Boolean) ? 'de lunes a viernes'
     : nDias === 0 ? 'ningún día' : `${nDias} días por semana`;
-  const motoresUsados = new Set(estado.busquedas.map((b) => b.motor));
 
   return (
     <>
@@ -40,21 +39,7 @@ export default function Ajustes({ estado, setEstado, ir, avisar }) {
               <span className="sub">Podés tener más de una. Cada búsqueda tiene sus puestos, sus fuentes y su propio CV.</span>
             </div>
             {estado.busquedas.map((b) => <Busqueda key={b.id} b={b} setEstado={setEstado} avisar={avisar} ir={ir} />)}
-            <div className="agregar">
-              <h3>Agregar una búsqueda</h3>
-              <div className="fila">
-                {estado.motores.filter((m) => !motoresUsados.has(m.motor)).map((m) => (
-                  <button key={m.motor} type="button" className="chip" onClick={async () => {
-                    try { setEstado(await api('agregarBusqueda', { motor: m.motor })); avisar(`Agregada: ${m.nombre}. Armá su perfil con tu CV.`); } catch (e) { avisar(e.message, true); }
-                  }}>+ {m.nombre}</button>
-                ))}
-              </div>
-              <span className="mini" style={{ marginTop: 6 }}>Próximamente</span>
-              <div className="fila">
-                {estado.proximamente.map((p) => <span key={p} className="etiqueta">{p}</span>)}
-              </div>
-              <span className="ayuda">Estas carreras necesitan sus propias fuentes (por ejemplo, concursos del Poder Judicial para Criminalística). Se van sumando de a una.</span>
-            </div>
+            <Agregar estado={estado} setEstado={setEstado} avisar={avisar} />
           </section>
 
           <div className="col" style={{ flex: '2 1 380px', minWidth: 0, gap: 20 }}>
@@ -179,6 +164,7 @@ function Busqueda({ b, setEstado, avisar, ir }) {
         <span className="mini">Dónde busca</span>
         <span className="sub">{b.info?.fuentes}</span>
       </div>
+      {b.info?.nota && <div className="aviso azul">{b.info.nota}</div>}
       <div className="fila">
         <button type="button" className="btn chico" disabled={!!ocupado}
           onClick={() => hacer('perfil', async () => { setEstado(await api('armarPerfil', { id: b.id })); avisar('Perfil listo.'); })}>
@@ -204,6 +190,46 @@ function Busqueda({ b, setEstado, avisar, ir }) {
             && hacer('quitar', async () => setEstado(await api('quitarBusqueda', { id: b.id })))}>Quitar</button>
       </div>
       {!b.tienePerfil && <div className="aviso ambar">Sin perfil, esta búsqueda no puede puntuar ofertas. <button type="button" className="btn enlace" onClick={() => ir('config')}>Cargá tu CV</button></div>}
+    </div>
+  );
+}
+
+function Agregar({ estado, setEstado, avisar }) {
+  const [otra, setOtra] = useState(false);
+  const [nombre, setNombre] = useState('');
+  const [puestos, setPuestos] = useState('');
+  const usados = new Set(estado.busquedas.map((b) => b.motor));
+  async function agregar(motor, extra = {}) {
+    try {
+      setEstado(await api('agregarBusqueda', { motor, ...extra }));
+      avisar('Búsqueda agregada. Tocá «Armar perfil con mi CV» para que empiece a buscar.');
+      setOtra(false); setNombre(''); setPuestos('');
+    } catch (e) {
+      avisar(e.message, true);
+    }
+  }
+  return (
+    <div className="agregar">
+      <h3>Agregar una búsqueda</h3>
+      <span className="ayuda">Elegí una carrera: la app propone puestos y fuentes; después los ajustás.</span>
+      <div className="fila" style={{ gap: 8 }}>
+        {estado.motores.filter((m) => !m.otro && !usados.has(m.motor)).map((m) => (
+          <button key={m.motor} type="button" className="chip" onClick={() => agregar(m.motor)}>+ {m.nombre}</button>
+        ))}
+        <button type="button" className="chip" aria-pressed={otra} onClick={() => setOtra(!otra)}>+ Otra carrera</button>
+      </div>
+      {otra && (
+        <div className="fila" style={{ alignItems: 'flex-end' }}>
+          <label className="campo" style={{ flex: '1 1 200px' }}>Carrera
+            <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Por ejemplo: Trabajo social" />
+          </label>
+          <label className="campo" style={{ flex: '2 1 300px' }}>Puestos (separados por coma)
+            <input value={puestos} onChange={(e) => setPuestos(e.target.value)} placeholder="Trabajador social, Acompañante terapéutico" />
+          </label>
+          <button type="button" className="btn prim" disabled={!nombre.trim() || !puestos.trim()}
+            onClick={() => agregar('otro', { nombre: nombre.trim(), puestos: puestos.split(',').map((x) => x.trim()).filter(Boolean) })}>Agregar</button>
+        </div>
+      )}
     </div>
   );
 }

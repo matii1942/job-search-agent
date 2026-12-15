@@ -34,11 +34,11 @@ function lineasConOffset(texto) {
 }
 
 // Devuelve [{clave, titulo, descripcion, pdfs}] por cada llamado que menciona enfermeria.
-export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true) {
+export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true, claveRe = ENF) {
   const lineas = lineasConOffset(texto);
   const crudas = lineas.map(([l], i) => i).filter((i) => {
     const l = lineas[i][0];
-    return ENF.test(l) && (LLAMADO.test(l) || !exigeLlamado) && l.length > 25;
+    return claveRe.test(l) && (LLAMADO.test(l) || !exigeLlamado) && l.length > 25;
   });
   // titulo + subtitulo del mismo llamado (2 lineas seguidas o casi) = un solo llamado
   const marcas = [];
@@ -99,7 +99,7 @@ export async function concursosGcaba(indiceUrl, { log } = {}) {
   return salida;
 }
 
-export async function paginasExtra(paginas, { log } = {}) {
+export async function paginasExtra(paginas, { log, claveRe = ENF, exigeLlamado = false, tipo = 'pagina monitoreada' } = {}) {
   const salida = [];
   for (const pg of paginas) {
     let p;
@@ -109,12 +109,12 @@ export async function paginasExtra(paginas, { log } = {}) {
       log?.(`    ${pg.nombre}: ERROR ${e.message}`);
       continue;
     }
-    const llamados = extraerLlamados(p.texto, p.links, pg.url, false);
-    log?.(`    ${pg.nombre}: ${llamados.length} textos que mencionan enfermería`);
+    const llamados = extraerLlamados(p.texto, p.links, pg.url, exigeLlamado, claveRe);
+    log?.(`    ${pg.nombre}: ${llamados.length} llamados encontrados`);
     for (const ll of llamados) {
       salida.push(oferta('pagina', pg.nombre, ll.clave, ll.titulo, pg.ubicacion || '', pg.url,
         ll.descripcion + (ll.pdfs.length ? `\nDocumentos: ${ll.pdfs.join(' ')}` : ''),
-        { remoto: false, extra: { tipo: 'pagina monitoreada', pdfs: ll.pdfs } }));
+        { remoto: false, extra: { tipo, pdfs: ll.pdfs } }));
     }
   }
   return salida;

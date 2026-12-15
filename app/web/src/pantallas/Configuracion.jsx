@@ -3,22 +3,17 @@ import { api, leerArchivo } from '../api.js';
 import { Cabecera } from '../comp/comunes.jsx';
 import { PROVEEDORES } from '../proveedores.js';
 
-const RUBROS = [
-  { id: 'tec', label: 'Tecnología', motor: 'programacion' },
-  { id: 'sal', label: 'Salud', motor: 'enfermeria' },
-  { id: 'adm', label: 'Administración', motor: null },
-  { id: 'otr', label: 'Otro', motor: null },
-];
-
 export default function Configuracion({ estado, recargar, ir, avisar, setBusquedaId }) {
   const cfg = estado.config;
   const primera = estado.busquedas[0];
   const [nombre, setNombre] = useState(cfg.nombre);
-  const [rubro, setRubro] = useState(primera?.motor === 'enfermeria' ? 'sal' : 'tec');
-  const motor = RUBROS.find((r) => r.id === rubro).motor;
-  const existente = estado.busquedas.find((b) => b.motor === motor);
+  const [motor, setMotor] = useState(primera?.motor || 'programacion');
+  const [carreraOtra, setCarreraOtra] = useState(primera?.motor === 'otro' ? primera.nombre : '');
+  const buscarExistente = (m, nombreOtra) => estado.busquedas.find((b) => b.motor === m
+    && (m !== 'otro' || b.nombre.toLowerCase() === String(nombreOtra || '').trim().toLowerCase()));
+  const infoMotor = estado.motores.find((m) => m.motor === motor);
   const [puestos, setPuestos] = useState(() => {
-    const base = existente?.puestos || estado.motores.find((m) => m.motor === (motor || 'programacion')).puestos;
+    const base = buscarExistente(motor, carreraOtra)?.puestos || infoMotor.puestos;
     return base.map((p) => ({ label: p, on: true }));
   });
   const [nuevoPuesto, setNuevoPuesto] = useState('');
@@ -33,13 +28,10 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
   const prov = PROVEEDORES.find((p) => p.id === proveedor);
   const tieneClave = estado.claves[proveedor];
 
-  function cambiarRubro(id) {
-    setRubro(id);
-    const m = RUBROS.find((r) => r.id === id).motor;
-    if (m) {
-      const b = estado.busquedas.find((x) => x.motor === m);
-      setPuestos((b?.puestos || estado.motores.find((x) => x.motor === m).puestos).map((p) => ({ label: p, on: true })));
-    }
+  function cambiarMotor(m, puestosSugeridos = null) {
+    setMotor(m);
+    const base = puestosSugeridos || buscarExistente(m, carreraOtra)?.puestos || estado.motores.find((x) => x.motor === m).puestos;
+    setPuestos(base.map((p) => ({ label: p, on: true })));
   }
 
   async function guardarClaves() {
@@ -65,9 +57,9 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       const s = r.sugerencia;
       if (s && !s.error) {
         if (s.nombre && !nombre) setNombre(s.nombre);
-        if (s.rubro === 'salud') cambiarRubro('sal');
-        if (s.rubro === 'tecnologia') cambiarRubro('tec');
-        if (s.puestos?.length) setPuestos(s.puestos.map((p) => ({ label: p, on: true })));
+        const m = estado.motores.some((x) => x.motor === s.carrera) ? s.carrera : motor;
+        if (m === 'otro' && s.carrera_otra) setCarreraOtra(s.carrera_otra);
+        cambiarMotor(m, s.puestos?.length ? s.puestos : null);
         avisar('Leí tu CV y te sugerí puestos.');
       } else if (s?.error) {
         avisar(`Guardé el CV. La IA no pudo leerlo: ${s.error}`, true);
@@ -100,15 +92,15 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
   }
 
   async function empezar() {
-    if (!motor) return avisar('Por ahora la app busca en Tecnología y en Salud (enfermería). Pronto se suman más carreras.', true);
+    if (motor === 'otro' && !carreraOtra.trim()) return avisar('Escribí el nombre de tu carrera.', true);
     const elegidos = puestos.filter((p) => p.on).map((p) => p.label);
     if (!elegidos.length) return avisar('Elegí al menos un puesto.', true);
     setOcupado('empezar');
     try {
       let e = await guardarClaves();
-      let b = e.busquedas.find((x) => x.motor === motor);
+      let b = e.busquedas.find((x) => x.motor === motor && (motor !== 'otro' || x.nombre.toLowerCase() === carreraOtra.trim().toLowerCase()));
       if (!b) {
-        const r = await api('agregarBusqueda', { motor, puestos: elegidos });
+        const r = await api('agregarBusqueda', { motor, puestos: elegidos, nombre: motor === 'otro' ? carreraOtra.trim() : undefined });
         b = r.busquedas.find((x) => x.id === r.id);
       } else {
         await api('editarBusqueda', { id: b.id, puestos: elegidos, activa: true });
@@ -169,16 +161,21 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
           </label>
 
           <div className="col">
-            <span className="campo">Rubro</span>
-            <div className="fila" role="group" aria-label="Rubro">
-              {RUBROS.map((r) => (
-                <button key={r.id} type="button" className="chip solido" aria-pressed={rubro === r.id} onClick={() => cambiarRubro(r.id)}>{r.label}</button>
+            <span className="campo">Carrera</span>
+            <div className="fila" role="group" aria-label="Carrera" style={{ gap: 8 }}>
+              {estado.motores.map((m) => (
+                <button key={m.motor} type="button" className="chip solido" aria-pressed={motor === m.motor} onClick={() => cambiarMotor(m.motor)}>{m.nombre}</button>
               ))}
             </div>
-            {!motor && <div className="aviso azul">Por ahora la app busca en Tecnología y en Salud (enfermería). Las demás carreras llegan en las próximas versiones.</div>}
+            {motor === 'otro' && (
+              <label className="campo">¿Cuál es tu carrera?
+                <input value={carreraOtra} onChange={(e) => setCarreraOtra(e.target.value)} placeholder="Por ejemplo: Trabajo social" />
+              </label>
+            )}
+            {infoMotor?.nota && <div className="aviso azul">{infoMotor.nota}</div>}
           </div>
 
-          {motor && (
+          {(
             <div className="col">
               <span className="campo">Puestos que buscás</span>
               <span className="ayuda">Sugeridos a partir de tu CV. Tocá para elegir o quitar.</span>
