@@ -1,0 +1,36 @@
+{
+  "identity": {
+    "name": "Alex Example",
+    "location": "Lomas de Zamora, Buenos Aires, Argentina",
+    "email": "alex@example.com",
+    "phone": "+54 11 0000-0000",
+    "linkedin": "https://linkedin.com/in/example",
+    "portfolio": "",
+    "titulo": "Licenciada en Criminalística",
+    "languages": { "spanish": "native", "english": "B1" },
+    "cv_files": { "es": "CV.pdf", "en": "CV.pdf" }
+  },
+  "target": {
+    "roles": ["Perito en criminalística", "Asistente forense", "Analista de evidencia"],
+    "seniority": ["junior", "semi-senior"],
+    "modality": { "accept": ["presencial", "hibrido", "remote"], "reject": [] },
+    "zona": { "preferida": ["Zona Sur del Gran Buenos Aires", "CABA"], "aceptable": ["resto de AMBA"], "lejos": ["interior del país"] },
+    "markets": { "priority": "argentina", "fallback": "internacional" },
+    "salary_min": { "argentina_usd_month": 800 },
+    "residency": { "country": "Argentina", "reject_if_requires_residency_elsewhere": true }
+  },
+  "skills": {
+    "principales": ["Levantamiento de rastros", "Fotografía forense", "Informes periciales"],
+    "herramientas": ["Excel", "AutoCAD"],
+    "blandas": ["Trabajo en equipo", "Redacción técnica"]
+  },
+  "experience": [
+    { "role": "Asistente pericial", "company": "Estudio Ejemplo", "period": "2023 - actualidad",
+      "highlights": ["Relevamiento de escenas", "Redacción de informes"] }
+  ],
+  "education": [ { "title": "Licenciatura en Criminalística", "institution": "Universidad Ejemplo", "year": "2023" } ],
+  "certifications": ["Curso de papiloscopía"],
+  "differentiators": ["Disponibilidad para guardias"],
+  "reglas_puntaje": [],
+  "prefiltro": { "siempre_incluir": [] }
+}

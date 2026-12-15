@@ -12,13 +12,15 @@ export async function textoPdf(ruta) {
 }
 
 const PROMPT_SUGERIR = `Leé este CV y respondé SOLO un JSON valido:
-{"nombre": str, "rubro": "tecnologia"|"salud"|"otro", "puestos": [hasta 6 puestos concretos a los que esta persona deberia postularse, en castellano, cortos]}
+{"nombre": str, "carrera": una de {carreras}, "carrera_otra": str (solo si carrera es "otro": el nombre de su carrera),
+ "puestos": [hasta 6 puestos concretos a los que esta persona deberia postularse, en castellano, cortos]}
 
 CV:
 {cv}`;
 
-export async function sugerir(ia, cvTexto) {
-  return jsonDeRespuesta(await ia.preguntar(rellenar(PROMPT_SUGERIR, { cv: cvTexto.slice(0, 12000) }), 2000));
+export async function sugerir(ia, cvTexto, carreras = []) {
+  const lista = carreras.map((c) => `"${c.motor}" (${c.nombre})`).join(', ');
+  return jsonDeRespuesta(await ia.preguntar(rellenar(PROMPT_SUGERIR, { cv: cvTexto.slice(0, 12000), carreras: lista }), 2000));
 }
 
 const PROMPT_PERFIL = `Armá el perfil de búsqueda laboral de esta persona, con EXACTAMENTE la misma estructura (mismas claves)

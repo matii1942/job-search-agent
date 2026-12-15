@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { alCambiarIdioma, setIdioma } from './i18n.js';
 import { Toast } from './comp/comunes.jsx';
 import Configuracion from './pantallas/Configuracion.jsx';
 import { AyudaApi, AyudaGmail } from './pantallas/Ayudas.jsx';
@@ -23,9 +24,16 @@ export default function App() {
 
   const recargar = useCallback(async () => {
     const e = await api('estado');
+    setIdioma(e.config.idioma);
     setEstado(e);
     return e;
   }, []);
+
+  // cambio de idioma desde la cabecera: se guarda en la configuración y se vuelve a dibujar todo
+  alCambiarIdioma(async (i) => {
+    setIdioma(i);
+    try { setEstado(await api('guardarConfig', { idioma: i })); } catch (err) { avisar(err.message, true); }
+  });
 
   useEffect(() => {
     recargar().then((e) => {

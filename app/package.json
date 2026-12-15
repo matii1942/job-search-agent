@@ -1,7 +1,7 @@
 {
   "name": "job-search-agent",
   "productName": "Job Search Agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Busca ofertas de trabajo, las compara con tu CV y te ayuda a postularte.",
   "author": "Matías Ariel Acosta",
   "license": "MIT",
@@ -40,21 +40,32 @@
       "!electron/capturas.js",
       "motor/**",
       "web/dist/**",
-      "package.json"
+      "package.json",
+      "build/icon.png"
     ],
     "win": {
       "target": [
         "nsis"
       ],
+      "icon": "build/icon.png",
       "artifactName": "Job-Search-Agent-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Job Search Agent"
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Job Search Agent",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "language": "3082",
+      "deleteAppDataOnUninstall": false
     },
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build"
     }
   },
   "repository": {

@@ -60,6 +60,7 @@ function crearVentana() {
   const win = new BrowserWindow({
     width: 1360, height: 900, minWidth: 900, minHeight: 640, backgroundColor: '#F6F7F9', title: 'Job Search Agent',
     autoHideMenuBar: true,
+    icon: join(AQUI, '..', 'build', 'icon.png'),
     webPreferences: { preload: join(AQUI, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   // los links externos se abren en el navegador, nunca dentro de la app

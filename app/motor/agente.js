@@ -1,17 +1,23 @@
 // Una busqueda completa: recolectar, prefiltrar, guardar, puntuar con IA.
 import * as programacion from './rubros/programacion.js';
 import * as enfermeria from './rubros/enfermeria.js';
+import { crearRubro, definicion } from './rubros/general.js';
+import { CARRERAS } from './rubros/carreras.js';
 import { leerAlertas } from './fuentes/mail.js';
 import * as DB from './db.js';
 import { mailsDeContacto as mailsDe, rellenar } from './postular.js';
 import { ahoraISO, hoyISO, jsonDeRespuesta, norm } from './util.js';
 
 export const RUBROS = { programacion, enfermeria };
+const GENERALES = new Map();
 
-export function rubro(motor) {
-  const r = RUBROS[motor];
-  if (!r) throw new Error(`motor desconocido: ${motor}`);
-  return r;
+// motor: 'programacion', 'enfermeria', una carrera de carreras.js o 'otro' (usa los puestos de la busqueda)
+export function rubro(motor, busqueda = null) {
+  if (RUBROS[motor]) return RUBROS[motor];
+  if (motor !== 'otro' && !CARRERAS[motor]) throw new Error(`motor desconocido: ${motor}`);
+  const clave = motor === 'otro' ? `otro:${JSON.stringify(busqueda?.puestos || [])}` : motor;
+  if (!GENERALES.has(clave)) GENERALES.set(clave, crearRubro(definicion(motor, busqueda)));
+  return GENERALES.get(clave);
 }
 
 // ------------------------------------------------------------------ consultoras / intermediarios
@@ -27,10 +33,11 @@ export function esIntermediario(motor, empresa, analisis = null) {
 }
 
 // ------------------------------------------------------------------ puntaje
-export async function puntuar(ia, motor, perfil, o) {
-  const r = rubro(motor);
+export async function puntuar(ia, motor, perfil, o, busqueda = null, idioma = 'es') {
+  const r = rubro(motor, busqueda);
   const corto = Object.fromEntries(r.CAMPOS_PERFIL.filter((k) => k in perfil).map((k) => [k, perfil[k]]));
-  const reglas = (perfil.reglas_puntaje || []).map((x) => `- ${x}`).join('\n') || '- (sin reglas extra)';
+  let reglas = (perfil.reglas_puntaje || []).map((x) => `- ${x}`).join('\n') || '- (sin reglas extra)';
+  if (idioma === 'en') reglas += '\n- Escribi motivos, faltantes, alertas, proyecto_a_destacar y como_postular en ingles.';
   const texto = await ia.preguntar(rellenar(r.PROMPT, {
     hoy: hoyISO(), reglas_perfil: reglas, perfil: JSON.stringify(corto), empresa: o.empresa, titulo: o.titulo,
     ubicacion: o.ubicacion, extra: JSON.stringify(o.extra || {}), descripcion: (o.descripcion || '').slice(0, 6000),
@@ -40,8 +47,8 @@ export async function puntuar(ia, motor, perfil, o) {
 
 // ------------------------------------------------------------------ corrida
 // opciones: { motor, perfil, db, ia (o null = sin IA), gmail: {usuario, clave}, maxIA, log }
-export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null }) {
-  const r = rubro(motor);
+export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null, busqueda = null, idioma = 'es' }) {
+  const r = rubro(motor, busqueda);
   const prefiltro = r.crearPrefiltro(perfil);
   log('Buscando ofertas...');
   const fuentes = fuentesFijas || r.fuentes({ log });
@@ -85,7 +92,7 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
   for (let i = 0; i < lote.length; i += 1) {
     const o = lote[i];
     try {
-      const a = await puntuar(ia, motor, perfil, o);
+      const a = await puntuar(ia, motor, perfil, o, busqueda, idioma);
       DB.guardarPuntaje(db, o.id, a);
       resumen.puntuadas += 1;
       log(`  [${i + 1}/${lote.length}] ${String(a.puntaje).padStart(3)}  ${o.empresa}: ${o.titulo}`);
@@ -116,7 +123,7 @@ export function ofertasRecomendadas(db, motor, { puntajeMin = 70, topes = { cons
   return filas.map((f) => {
     const a = JSON.parse(f.analisis || '{}');
     const inter = esIntermediario(motor, f.empresa, a);
-    const fechaLimite = motor === 'enfermeria' ? (a.fecha_limite || null) : null;
+    const fechaLimite = /^\d{4}-\d{2}-\d{2}$/.test(a.fecha_limite || '') ? a.fecha_limite : null;
     return {
       n: f.n, empresa: f.empresa, titulo: f.titulo, ubicacion: f.ubicacion || '', url: f.url || '', fuente: f.fuente,
       puntaje: f.puntaje, visto: (f.visto_en || '').slice(0, 10),
