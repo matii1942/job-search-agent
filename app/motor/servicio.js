@@ -8,7 +8,7 @@ import { correr, esIntermediario, ofertasRecomendadas, RUBROS } from './agente.j
 import { crearIA, PROVEEDORES } from './ia.js';
 import { probarGmail } from './fuentes/mail.js';
 import { armarMail, enviar, escribirCarta } from './postular.js';
-import { generar, sugerir, textoPdf } from './perfil.js';
+import { detectarIdioma, generar, sugerir, textoPdf } from './perfil.js';
 import { hoyISO } from './util.js';
 import { CARRERAS } from './rubros/carreras.js';
 
@@ -65,6 +65,32 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     if (!existsSync(f)) throw new ErrorUsuario('Esta búsqueda todavía no tiene perfil: cargá tu CV en Configuración.');
     return JSON.parse(readFileSync(f, 'utf8'));
   };
+  // CVs de una búsqueda por idioma: { es: 'archivo.pdf', en: 'archivo.pdf' } (uno o los dos)
+  const leerPerfil = (b) => {
+    const f = join(carpetaBusqueda(b.id), 'perfil.json');
+    return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+  };
+  function cvsDe(b, perfil = leerPerfil(b)) {
+    if (b.cvs) return b.cvs;
+    if (b.cv) return { es: b.cv };
+    const f = perfil?.identity?.cv_files || {};
+    if (f.es && f.en && f.es !== f.en) return { es: f.es, en: f.en };
+    return f.es || f.en ? { es: f.es || f.en } : {};
+  }
+  // Idioma de la carta y del CV adjunto: si hay un solo CV, ese; con los dos, el de la oferta
+  function idiomaPara(b, perfil, analisis) {
+    const hay = ['es', 'en'].filter((l) => cvsDe(b, perfil)[l]);
+    if (hay.length === 1) return hay[0];
+    return ['es', 'en'].includes(analisis?.idioma_cv) ? analisis.idioma_cv : 'es';
+  }
+  function sincronizarPerfil(b) {
+    const f = join(carpetaBusqueda(b.id), 'perfil.json');
+    if (!existsSync(f)) return;
+    const p = JSON.parse(readFileSync(f, 'utf8'));
+    const c = cvsDe(b, p);
+    p.identity = { ...(p.identity || {}), cv_files: { es: c.es || c.en || '', en: c.en || c.es || '' } };
+    writeFileSync(f, JSON.stringify(p, null, 2));
+  }
   const abrirDb = (b) => DB.abrir(join(carpetaBusqueda(b.id), 'ofertas.db'));
   const conDb = (b, fn) => {
     const db = abrirDb(b);
@@ -84,7 +110,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     const cfg = leerCfg();
     return {
       config: { ...cfg, busquedas: undefined },
-      busquedas: cfg.busquedas.map((b) => ({ ...b, tienePerfil: existsSync(join(carpetaBusqueda(b.id), 'perfil.json')),
+      busquedas: cfg.busquedas.map((b) => ({ ...b, cvs: cvsDe(b), tienePerfil: existsSync(join(carpetaBusqueda(b.id), 'perfil.json')),
         info: MOTORES.find((m) => m.motor === b.motor) })),
       claves: Object.fromEntries(Object.keys(PROVEEDORES).map((p) => [p, Boolean(secretos.leer(`api_${p}`))])),
       gmail: Boolean(secretos.leer('gmail')),
@@ -184,13 +210,14 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       writeFileSync(join(datos, 'cv.txt'), texto);
       const cfg = leerCfg();
       cfg.cv = nombre;
+      cfg.cvIdioma = detectarIdioma(texto);
       guardarCfg(cfg);
       let sugerencia = null;
       const cliente = ia(cfg, true);
       if (texto && cliente) {
         try { sugerencia = await sugerir(cliente, texto, MOTORES); } catch (e) { sugerencia = { error: e.message }; }
       }
-      return { archivo: nombre, leido: Boolean(texto), sugerencia };
+      return { archivo: nombre, leido: Boolean(texto), idioma: cfg.cvIdioma, sugerencia };
     },
 
     agregarBusqueda: ({ motor, nombre, puestos }) => {
@@ -224,37 +251,81 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     armarPerfil: async ({ id, preferencias }) => {
       const cfg = leerCfg();
       const b = busqueda(cfg, id);
-      if (!cfg.cv) throw new ErrorUsuario('Primero cargá tu CV.');
-      const txt = join(datos, 'cv.txt');
-      const cvTexto = existsSync(txt) ? readFileSync(txt, 'utf8') : '';
-      if (!cvTexto) throw new ErrorUsuario('No pude leer el texto del CV (¿es un PDF escaneado?).');
       const dir = carpetaBusqueda(b.id);
-      if (!b.cv) copyFileSync(join(datos, 'cvs', cfg.cv), join(dir, cfg.cv));
-      const cvArchivo = b.cv || cfg.cv;
+      // el perfil se arma con el CV de esta búsqueda; si no tiene, con el CV principal
+      let cvs = cvsDe(b);
+      if (!cvs.es && !cvs.en) {
+        if (!cfg.cv) throw new ErrorUsuario('Primero cargá tu CV.');
+        const principal = join(datos, 'cv.txt');
+        const lang = cfg.cvIdioma || 'es';
+        copyFileSync(join(datos, 'cvs', cfg.cv), join(dir, cfg.cv));
+        if (existsSync(principal)) copyFileSync(principal, join(dir, `cv-${lang}.txt`));
+        b.cvs = { [lang]: cfg.cv };
+        delete b.cv;
+        guardarCfg(cfg);
+        cvs = b.cvs;
+      }
+      let cvTexto = '';
+      for (const lang of ['es', 'en']) {
+        const f = join(dir, `cv-${lang}.txt`);
+        if (cvs[lang] && !cvTexto) {
+          if (!existsSync(f)) { try { writeFileSync(f, await textoPdf(join(dir, cvs[lang]))); } catch { /* PDF ilegible */ } }
+          if (existsSync(f)) cvTexto = readFileSync(f, 'utf8');
+        }
+      }
+      if (!cvTexto) throw new ErrorUsuario('No pude leer el texto del CV (¿es un PDF escaneado?).');
       try {
-        const p = await generar(ia(cfg), b.motor, { cvTexto, cvArchivo, puestos: b.puestos, nombre: cfg.nombre, preferencias });
+        const p = await generar(ia(cfg), b.motor, { cvTexto, cvArchivo: cvs.es || cvs.en, puestos: b.puestos, nombre: cfg.nombre, preferencias });
         writeFileSync(join(dir, 'perfil.json'), JSON.stringify(p, null, 2));
+        sincronizarPerfil(b);
       } catch (e) {
         throw new ErrorUsuario(e instanceof ErrorUsuario ? e.message : `No pude armar el perfil: ${e.message}`);
       }
       return estado();
     },
 
-    cvDeBusqueda: ({ id, archivo, datos: bytes }) => {
+    // Carga un CV en una búsqueda. Si no se indica el idioma, se detecta leyendo el PDF.
+    cvDeBusqueda: async ({ id, archivo, datos: bytes, idioma }) => {
       const cfg = leerCfg();
       const b = busqueda(cfg, id);
       const nombre = basename(String(archivo || '')).replace(/[^\w.\- ]/g, '_').slice(0, 120);
       if (!nombre.toLowerCase().endsWith('.pdf')) throw new ErrorUsuario('El CV tiene que ser un PDF.');
       const dir = carpetaBusqueda(b.id);
       writeFileSync(join(dir, nombre), Buffer.from(bytes));
-      const f = join(dir, 'perfil.json');
-      if (existsSync(f)) {
-        const p = JSON.parse(readFileSync(f, 'utf8'));
-        p.identity = { ...(p.identity || {}), cv_files: { es: nombre, en: nombre } };
-        writeFileSync(f, JSON.stringify(p, null, 2));
-      }
-      b.cv = nombre;
+      let texto = '';
+      try { texto = await textoPdf(join(dir, nombre)); } catch { texto = ''; }
+      const lang = ['es', 'en'].includes(idioma) ? idioma : detectarIdioma(texto);
+      writeFileSync(join(dir, `cv-${lang}.txt`), texto);
+      b.cvs = { ...cvsDe(b), [lang]: nombre };
+      delete b.cv;
       guardarCfg(cfg);
+      sincronizarPerfil(b);
+      return { ...estado(), idioma: lang, archivo: nombre };
+    },
+
+    // Quita el CV de un idioma o lo pasa al otro idioma (si la detección se equivocó)
+    cambiarCv: ({ id, idioma, accion }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const cvs = { ...cvsDe(b) };
+      if (!cvs[idioma]) throw new ErrorUsuario('No hay CV en ese idioma.');
+      const dir = carpetaBusqueda(b.id);
+      const otro = idioma === 'es' ? 'en' : 'es';
+      if (accion === 'mover') {
+        [cvs[idioma], cvs[otro]] = [cvs[otro], cvs[idioma]];
+        const [a, z] = [join(dir, `cv-${idioma}.txt`), join(dir, `cv-${otro}.txt`)];
+        const ta = existsSync(a) ? readFileSync(a) : null;
+        const tz = existsSync(z) ? readFileSync(z) : null;
+        if (ta) writeFileSync(z, ta);
+        if (tz) writeFileSync(a, tz);
+      } else {
+        delete cvs[idioma];
+      }
+      for (const l of ['es', 'en']) if (!cvs[l]) delete cvs[l];
+      b.cvs = cvs;
+      delete b.cv;
+      guardarCfg(cfg);
+      sincronizarPerfil(b);
       return estado();
     },
 
@@ -275,6 +346,10 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       }
       if (existsSync(join(origen, 'cartas'))) { cpSync(join(origen, 'cartas'), join(dir, 'cartas'), { recursive: true }); traidos.push('cartas/'); }
       conDb(b, () => null); // agrega las columnas nuevas a la base importada
+      delete b.cvs;
+      delete b.cv;
+      b.cvs = cvsDe(b); // toma los CVs (castellano / inglés) del perfil importado
+      guardarCfg(cfg);
       return { ...estado(), traidos };
     },
 
@@ -303,7 +378,8 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         const a = JSON.parse(f.analisis || '{}');
         let carta;
         try {
-          carta = await escribirCarta(cliente, perfil, { empresa: f.empresa, titulo: f.titulo, descripcion: f.descripcion || '' }, a,
+          carta = await escribirCarta(cliente, perfil, { empresa: f.empresa, titulo: f.titulo, descripcion: f.descripcion || '' },
+            { ...a, idioma_cv: idiomaPara(b, perfil, a) },
             esIntermediario(b.motor, f.empresa, a));
         } catch (e) {
           throw new ErrorUsuario(`No pude escribir la carta: ${e.message}`);
@@ -324,9 +400,8 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       return conDbAsync(b, async (db) => {
         const f = DB.fila(db, n);
         const a = JSON.parse(f.analisis || '{}');
-        const idioma = ['en', 'es'].includes(a.idioma_cv) ? a.idioma_cv : 'es';
-        const cvs = perfil.identity?.cv_files || {};
-        const cv = join(carpetaBusqueda(b.id), basename(cvs[idioma] || cvs.es || cvs.en || ''));
+        const cvs = cvsDe(b, perfil);
+        const cv = join(carpetaBusqueda(b.id), basename(cvs[idiomaPara(b, perfil, a)] || cvs.es || cvs.en || ''));
         if (!existsSync(cv) || !cv.toLowerCase().endsWith('.pdf')) throw new ErrorUsuario('No encuentro el CV de esta búsqueda: cargalo de nuevo en Ajustes.');
         try {
           await enviar(armarMail(g.usuario, destino, asunto, cuerpo, cv), g);

@@ -139,7 +139,7 @@ function Busqueda({ b, setEstado, avisar, ir }) {
       <div className="fila entre">
         <div className="col" style={{ gap: 2 }}>
           <b style={{ fontSize: 16 }}>{t(b.nombre)}</b>
-          <span className="chico sub">{b.tienePerfil ? t('Perfil listo') : t('Falta armar el perfil')}{b.cv ? t(' · CV: {0}', [b.cv]) : ''}</span>
+          <span className="chico sub">{b.tienePerfil ? t('Perfil listo') : t('Falta armar el perfil')}</span>
         </div>
         <div className="fila" style={{ gap: 10 }}>
           <span className="chico" style={{ fontWeight: 600, color: on ? 'var(--azul-osc)' : 'var(--texto-4)' }}>{on ? t('Activa') : t('En pausa')}</span>
@@ -162,6 +162,38 @@ function Busqueda({ b, setEstado, avisar, ir }) {
         <span className="ayuda">{t('Si cambiás los puestos, tocá «Rearmar perfil» para que la IA los tenga en cuenta.')}</span>
       </div>
       <div className="col">
+        <span className="mini">{t('Tu CV')}</span>
+        {['es', 'en'].map((lang) => (
+          <div key={lang} className="fila" style={{ gap: 8 }}>
+            <span style={{ minWidth: 110 }}>{lang === 'es' ? t('En castellano:') : t('En inglés:')}</span>
+            {b.cvs?.[lang] ? (
+              <>
+                <b className="chico">{b.cvs[lang]}</b>
+                <button type="button" className="btn enlace chico" disabled={!!ocupado}
+                  onClick={() => hacer('cv', async () => setEstado(await api('cambiarCv', { id: b.id, idioma: lang, accion: 'mover' })))}>
+                  {lang === 'es' ? t('Pasar a inglés') : t('Pasar a castellano')}</button>
+                <button type="button" className="btn enlace chico" style={{ color: 'var(--rojo)' }} disabled={!!ocupado}
+                  onClick={() => hacer('cv', async () => setEstado(await api('cambiarCv', { id: b.id, idioma: lang, accion: 'quitar' })))}>{t('Quitar')}</button>
+              </>
+            ) : <span className="chico sub">{t('sin cargar')}</span>}
+          </div>
+        ))}
+        <label className="btn chico" style={{ cursor: 'pointer', alignSelf: 'flex-start' }}>{ocupado === 'cv' ? t('Leyendo tu CV…') : t('Cargar CV')}
+          <input type="file" accept="application/pdf,.pdf" className="oculto" onChange={(e) => {
+            const f = e.target.files[0];
+            e.target.value = '';
+            if (f) {
+              hacer('cv', async () => {
+                const r = await api('cvDeBusqueda', { id: b.id, archivo: f.name, datos: await leerArchivo(f) });
+                setEstado(r);
+                avisar(r.idioma === 'en' ? t('Lo cargué como CV en inglés.') : t('Lo cargué como CV en castellano.'));
+              });
+            }
+          }} />
+        </label>
+        <span className="ayuda">{t('La app detecta el idioma del CV. Con uno solo, las cartas y el CV adjunto van en ese idioma; con los dos, en el idioma de cada oferta.')}</span>
+      </div>
+      <div className="col">
         <span className="mini">{t('Dónde busca')}</span>
         <span className="sub">{t(b.info?.fuentes || '')}</span>
       </div>
@@ -171,13 +203,6 @@ function Busqueda({ b, setEstado, avisar, ir }) {
           onClick={() => hacer('perfil', async () => { setEstado(await api('armarPerfil', { id: b.id })); avisar(t('Perfil listo.')); })}>
           {ocupado === 'perfil' ? t('Armando…') : b.tienePerfil ? t('Rearmar perfil') : t('Armar perfil con mi CV')}
         </button>
-        <label className="btn chico" style={{ cursor: 'pointer' }}>{t('Usar otro CV')}
-          <input type="file" accept="application/pdf,.pdf" className="oculto" onChange={(e) => {
-            const f = e.target.files[0];
-            e.target.value = '';
-            if (f) hacer('cv', async () => { setEstado(await api('cvDeBusqueda', { id: b.id, archivo: f.name, datos: await leerArchivo(f) })); avisar(t('Esta búsqueda usa {0}.', [f.name])); });
-          }} />
-        </label>
         <button type="button" className="btn chico" disabled={!!ocupado} title={t('Trae perfil, historial, CVs y cartas de los agentes de línea de comandos')}
           onClick={() => hacer('importar', async () => {
             const carpeta = await elegirCarpeta();
