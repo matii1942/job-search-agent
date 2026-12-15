@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { abrir, api } from '../api.js';
 import { Cabecera, colorPuntaje, Modal, Pestanas } from '../comp/comunes.jsx';
-import { t } from '../i18n.js';
+import { idioma, t } from '../i18n.js';
 import { etapa, Ruedita, useBusqueda } from '../comp/corrida.jsx';
 
 const FILTROS = [
@@ -11,6 +11,8 @@ const FILTROS = [
 export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setBusquedaId }) {
   const [ofertas, setOfertas] = useState(null);
   const [filtro, setFiltro] = useState('todas');
+  const [vista, setVista] = useState('recomendadas');
+  const [descartadas, setDescartadas] = useState(null);
   const [selN, setSelN] = useState(null);
   const { corrida: c, iniciar } = useBusqueda();
   const corrida = c || { activa: false, lineas: [] };
@@ -28,8 +30,13 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
     }
   }, [busquedaId, avisar]);
 
-  useEffect(() => { setOfertas(null); setSelN(null); cargar(); }, [cargar]);
-  useEffect(() => { if (!corrida.activa && corrida.fin) cargar(); }, [corrida.activa, corrida.fin, cargar]);
+  const cargarDescartadas = useCallback(async () => {
+    if (!busquedaId) return;
+    try { setDescartadas(await api('descartadas', { id: busquedaId })); } catch { setDescartadas(null); }
+  }, [busquedaId]);
+
+  useEffect(() => { setOfertas(null); setSelN(null); setDescartadas(null); cargar(); cargarDescartadas(); }, [cargar, cargarDescartadas]);
+  useEffect(() => { if (!corrida.activa && corrida.fin) { cargar(); cargarDescartadas(); } }, [corrida.activa, corrida.fin, cargar, cargarDescartadas]);
 
   const visibles = useMemo(() => (ofertas || []).filter((o) => (
     filtro === 'todas' || (filtro === 'cierra' && o.diasCierre !== null && o.diasCierre <= 7)
@@ -112,13 +119,20 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
           <div className="aviso ambar">{t('Esta búsqueda todavía no tiene perfil.')} <button type="button" className="btn enlace" onClick={() => ir('config')}>{t('Cargá tu CV')}</button></div>
         )}
 
-        <div className="fila" role="group" aria-label={t('Filtros')}>
-          {FILTROS.map(([id, label]) => (
-            <button key={id} type="button" className="chip solido" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{t(label)}</button>
-          ))}
+        <div className="fila entre">
+          <div className="fila" role="group" aria-label={t('Filtros')} style={{ visibility: vista === 'recomendadas' ? 'visible' : 'hidden' }}>
+            {FILTROS.map(([id, label]) => (
+              <button key={id} type="button" className="chip solido" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{t(label)}</button>
+            ))}
+          </div>
+          <Pestanas etiqueta={t('Vista')} valor={vista} onChange={setVista} items={[
+            { id: 'recomendadas', label: t('Recomendadas ({0})', [ofertas?.length ?? '…']) },
+            { id: 'descartadas', label: t('Descartadas ({0})', [descartadas?.descartadas.length ?? '…']) }]} />
         </div>
 
-        {ofertas && !visibles.length ? (
+        {vista === 'descartadas' ? (
+          <Descartadas datos={descartadas} b={b} avisar={avisar} alRecuperar={() => { cargar(); cargarDescartadas(); }} />
+        ) : ofertas && !visibles.length ? (
           <div className="tarjeta vacio">
             {ofertas.length ? t('Ninguna oferta coincide con este filtro.')
               : corrida.activa ? t('Todavía no hay resultados: la búsqueda sigue en curso.')
@@ -139,6 +153,7 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
                       {o.consultora && <span className="etiqueta">{t('consultora')}</span>}
                       {o.diasCierre !== null && o.diasCierre <= 7 && <span className="etiqueta rojo">{t('cierra en {0} d', [o.diasCierre])}</span>}
                       {o.previas.length > 0 && <span className="etiqueta ambar">{t('ya te postulaste')}</span>}
+                      {o.recuperada && <span className="etiqueta">{t('recuperada')}</span>}
                     </span>
                   </span>
                 </button>
@@ -280,5 +295,77 @@ function Bloque({ titulo, items }) {
       <span className="mini">{titulo}</span>
       <ul>{items.map((x) => <li key={x}>{x}</li>)}</ul>
     </div>
+  );
+}
+
+const COLOR_TIPO = { filtro: '', puntaje: 'ambar', vos: 'azul' };
+// Los motivos se guardan sin tildes: se muestran bien escritos
+const TILDES = [[/inscripcion/g, 'inscripción'], [/nfermeria/g, 'nfermería'], [/ubicacion/g, 'ubicación'], [/\banos\b/g, 'años'],
+  [/ciudadania/g, 'ciudadanía'], [/descripcion/g, 'descripción']];
+const lindo = (txt) => (idioma() === 'en' ? t(txt) : TILDES.reduce((x, [a, b]) => x.replace(a, b), txt));
+
+function Descartadas({ datos, b, avisar, alRecuperar }) {
+  const [cat, setCat] = useState(null);
+  const [ocupado, setOcupado] = useState(null);
+  if (!datos) return <div className="tarjeta vacio">{t('Cargando…')}</div>;
+  const lista = datos.descartadas.filter((o) => !cat || o.categoria === cat);
+
+  async function recuperarla(o) {
+    setOcupado(o.n);
+    try {
+      const r = await api('recuperar', { id: b.id, n: o.n });
+      avisar(r.puntuada ? t('Recuperada: ya está en tus ofertas.') : t('Recuperada: la IA la va a puntuar en la próxima búsqueda.'));
+      alRecuperar();
+    } catch (e) {
+      avisar(t(e.message), true);
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  return (
+    <section className="tarjeta" aria-label={t('Ofertas descartadas')}>
+      <div className="col" style={{ gap: 4 }}>
+        <h2>{t('Ofertas descartadas')}</h2>
+        <span className="sub">{t('No aparecen en tu lista por el motivo que figura en cada una (últimos 60 días). Si alguna te interesa, recuperala y vuelve a Ofertas.')}</span>
+      </div>
+      {datos.descartadas.length === 0 ? (
+        <div className="vacio">{t('No hay ofertas descartadas en los últimos 60 días.')}</div>
+      ) : (
+        <>
+          <div className="fila" role="group" aria-label={t('Motivo')} style={{ gap: 8 }}>
+            <button type="button" className="chip solido" aria-pressed={!cat} onClick={() => setCat(null)}>{t('Todas')} ({datos.descartadas.length})</button>
+            {datos.resumen.map(([c, n]) => (
+              <button key={c} type="button" className="chip solido" aria-pressed={cat === c} onClick={() => setCat(c)}>{lindo(c)} ({n})</button>
+            ))}
+          </div>
+          <div className="tabla-caja">
+            <table>
+              <thead><tr><th>{t('Oferta')}</th><th>{t('Vista')}</th><th>{t('Motivo')}</th><th><span className="oculto">{t('Acciones')}</span></th></tr></thead>
+              <tbody>
+                {lista.map((o) => (
+                  <tr key={o.n}>
+                    <td>
+                      <div className="col" style={{ gap: 2 }}>
+                        <b style={{ lineHeight: 1.35 }}>{o.titulo}</b>
+                        <span className="chico sub">{o.empresa}{o.ubicacion ? ` · ${o.ubicacion}` : ''}</span>
+                      </div>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{o.visto.split('-').reverse().slice(0, 2).join('/')}</td>
+                    <td><span className={`etiqueta ${COLOR_TIPO[o.tipo]}`}>{lindo(o.categoria)}</span>
+                      {o.motivo !== o.categoria && o.tipo !== 'vos' && <div className="chico sub" style={{ marginTop: 4 }}>{lindo(o.motivo)}</div>}</td>
+                    <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                      {o.url && <button type="button" className="btn enlace chico" onClick={() => abrir(o.url)}>{t('Ver')}</button>}
+                      <button type="button" className="btn chico" style={{ marginLeft: 12 }} disabled={ocupado !== null} onClick={() => recuperarla(o)}>
+                        {ocupado === o.n ? t('Recuperando…') : t('Recuperar')}</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

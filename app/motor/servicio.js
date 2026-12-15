@@ -4,7 +4,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { basename, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import * as DB from './db.js';
-import { correr, esIntermediario, ofertasRecomendadas, RUBROS } from './agente.js';
+import { correr, esIntermediario, ofertasDescartadas, ofertasRecomendadas, puntuar, recuperar, RUBROS } from './agente.js';
 import { crearIA, PROVEEDORES } from './ia.js';
 import { probarGmail } from './fuentes/mail.js';
 import { armarMail, enviar, escribirCarta } from './postular.js';
@@ -415,6 +415,32 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       const b = busqueda(cfg, id);
       return { ofertas: conDb(b, (db) => ofertasRecomendadas(db, b.motor, {
         puntajeMin: cfg.limites.puntaje, topes: cfg.limites, avisarRepetidas: cfg.avisarRepetidas })) };
+    },
+
+    descartadas: ({ id }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      return conDb(b, (db) => ofertasDescartadas(db, { puntajeMin: cfg.limites.puntaje }));
+    },
+
+    // La saca de Descartadas. Si nunca la vio la IA, la puntúa ahora (si hay key) para que aparezca en Ofertas.
+    recuperar: async ({ id, n }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      return conDbAsync(b, async (db) => {
+        const f = recuperar(db, n);
+        if (f.puntaje !== null && f.puntaje !== undefined) return { ok: true, puntuada: true };
+        const cliente = ia(cfg, true);
+        if (!cliente) return { ok: true, puntuada: false };
+        try {
+          const o = { id: f.id, fuente: f.fuente, empresa: f.empresa, titulo: f.titulo, ubicacion: f.ubicacion, url: f.url,
+            descripcion: f.descripcion || '', extra: JSON.parse(f.extra || '{}') };
+          DB.guardarPuntaje(db, f.id, await puntuar(cliente, b.motor, perfilDe(b), o, b, cfg.idioma));
+          return { ok: true, puntuada: true };
+        } catch {
+          return { ok: true, puntuada: false };
+        }
+      });
     },
 
     escribirCarta: async ({ id, n }) => {

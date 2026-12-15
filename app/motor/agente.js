@@ -118,7 +118,9 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
 // ------------------------------------------------------------------ vistas para la app
 export function ofertasRecomendadas(db, motor, { puntajeMin = 70, topes = { consultora: 3, empresa: 3 }, avisarRepetidas = true } = {}) {
   const hoy = hoyISO();
-  const filas = db.prepare(`SELECT rowid AS n, * FROM ofertas WHERE puntaje >= ?
+  // "recuperada" = la persona la sacó de Descartadas: se muestra aunque no llegue al puntaje mínimo
+  const filas = db.prepare(`SELECT rowid AS n, * FROM ofertas WHERE puntaje IS NOT NULL
+    AND (puntaje >= ? OR estado = 'recuperada')
     AND (estado IS NULL OR estado NOT IN ('postulada', 'descartada')) ORDER BY puntaje DESC, visto_en DESC`).all(puntajeMin);
   return filas.map((f) => {
     const a = JSON.parse(f.analisis || '{}');
@@ -129,7 +131,7 @@ export function ofertasRecomendadas(db, motor, { puntajeMin = 70, topes = { cons
       puntaje: f.puntaje, visto: (f.visto_en || '').slice(0, 10),
       motivos: a.motivos || [], faltantes: a.faltantes || [], alertas: a.alertas || [],
       destacar: a.proyecto_a_destacar || '', modalidad: a.modalidad || a.contrato || '', mercado: a.mercado || a.zona || '',
-      comoPostular: a.como_postular || '',
+      comoPostular: a.como_postular || '', recuperada: f.estado === 'recuperada',
       mails: mailsDe(f.descripcion), consultora: inter,
       tope: { usadas: DB.postulacionesAEmpresa(db, f.empresa, 30), maximo: inter ? topes.consultora : topes.empresa },
       previas: avisarRepetidas ? DB.postulacionesPrevias(db, f.empresa, f.titulo, f.id) : [],
@@ -141,3 +143,41 @@ export function ofertasRecomendadas(db, motor, { puntajeMin = 70, topes = { cons
   });
 }
 
+
+// ------------------------------------------------------------------ descartadas (para revisarlas y recuperarlas)
+// Motivo corto para agrupar: "inscripcion cerrada (30/11/2026)" -> "inscripcion cerrada"
+const categoria = (m) => m.replace(/\s*\(.*$/, '').replace(/^\d+ /, '').trim();
+
+export function ofertasDescartadas(db, { puntajeMin = 70, dias = 60, limite = 400 } = {}) {
+  const desde = new Date(Date.now() - dias * 86400000).toLocaleString('sv-SE').replace(' ', 'T');
+  const filas = db.prepare(`SELECT rowid AS n, empresa, titulo, ubicacion, url, fuente, prefiltro, puntaje, estado, visto_en
+    FROM ofertas WHERE fuente != 'manual' AND (visto_en >= ? OR estado = 'descartada')
+    AND (estado IS NULL OR estado NOT IN ('postulada', 'recuperada'))
+    AND (prefiltro LIKE 'NO%' OR estado = 'descartada' OR (puntaje IS NOT NULL AND puntaje < ?))
+    ORDER BY visto_en DESC LIMIT ?`).all(desde, puntajeMin, limite);
+  const salida = filas.map((f) => {
+    let motivo;
+    let tipo;
+    if (f.estado === 'descartada') { motivo = 'la descartaste vos'; tipo = 'vos'; }
+    else if (String(f.prefiltro).startsWith('NO')) { motivo = String(f.prefiltro).replace(/^NO:\s*/, ''); tipo = 'filtro'; }
+    else { motivo = `puntaje ${f.puntaje} (mínimo ${puntajeMin})`; tipo = 'puntaje'; }
+    return { n: f.n, empresa: f.empresa, titulo: f.titulo, ubicacion: f.ubicacion || '', url: f.url || '', fuente: f.fuente,
+      visto: (f.visto_en || '').slice(0, 10), puntaje: f.puntaje, motivo, tipo,
+      categoria: tipo === 'puntaje' ? 'puntaje bajo' : categoria(motivo) };
+  });
+  const resumen = {};
+  for (const o of salida) resumen[o.categoria] = (resumen[o.categoria] || 0) + 1;
+  return { descartadas: salida, resumen: Object.entries(resumen).sort((a, b) => b[1] - a[1]) };
+}
+
+// Devuelve una descartada a Ofertas. Si nunca pasó por la IA, queda para puntuar (ahora o en la próxima búsqueda).
+export function recuperar(db, n) {
+  const f = db.prepare('SELECT rowid AS n, * FROM ofertas WHERE rowid=?').get(n);
+  if (!f) throw new Error(`no existe la oferta #${n}`);
+  if (String(f.prefiltro).startsWith('NO')) {
+    db.prepare("UPDATE ofertas SET prefiltro=?, estado='recuperada' WHERE rowid=?").run(`OK: recuperada (${String(f.prefiltro).slice(4)})`, n);
+  } else {
+    db.prepare("UPDATE ofertas SET estado='recuperada' WHERE rowid=?").run(n);
+  }
+  return db.prepare('SELECT rowid AS n, * FROM ofertas WHERE rowid=?').get(n);
+}
