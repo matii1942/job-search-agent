@@ -27,7 +27,7 @@ MOTORES.push({ motor: 'otro', nombre: 'Otra carrera', puestos: [], fuentes: 'Get
 export const PROXIMAMENTE = [];
 
 const POR_DEFECTO = {
-  nombre: '', proveedor: 'claude', gmailUser: '', cv: null, busquedas: [],
+  nombre: '', idioma: 'es', proveedor: 'claude', gmailUser: '', cv: null, busquedas: [],
   auto: { activa: true, hora1: '09:00', hora2: '15:00', dias: [true, true, true, true, true, true, true] },
   limites: { consultora: 3, empresa: 3, puntaje: 70 },
   avisarRepetidas: true, maxIA: 40, ultimaCorrida: null,
@@ -112,7 +112,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         anotar(`== ${b.nombre} ==`);
         let perfil;
         try { perfil = perfilDe(b); } catch (e) { anotar(e.message); continue; }
-        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b }));
+        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b, idioma: cfg.idioma }));
       }
       const c = leerCfg();
       c.ultimaCorrida = hoyISO();
@@ -137,7 +137,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     guardarConfig: (body) => {
       const cfg = leerCfg();
       const cambioAuto = body.auto && JSON.stringify({ ...cfg.auto, ...body.auto }) !== JSON.stringify(cfg.auto);
-      for (const k of ['nombre', 'proveedor', 'gmailUser', 'limites', 'auto', 'avisarRepetidas', 'maxIA']) {
+      for (const k of ['nombre', 'idioma', 'proveedor', 'gmailUser', 'limites', 'auto', 'avisarRepetidas', 'maxIA']) {
         if (k in body) cfg[k] = body[k] && typeof body[k] === 'object' && !Array.isArray(body[k]) ? { ...cfg[k], ...body[k] } : body[k];
       }
       if (!PROVEEDORES[cfg.proveedor]) throw new ErrorUsuario('Proveedor de IA desconocido.');
@@ -379,7 +379,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         `Escribí un mensaje de seguimiento corto (4 a 6 líneas), amable y profesional, de ${cfg.nombre || 'el candidato'} `
         + `para ${p.empresa}, sobre su postulación al puesto '${p.titulo}' enviada el ${p.fecha}. `
         + 'Que reafirme el interés y pregunte por los próximos pasos. Sin corchetes ni datos inventados. '
-        + 'Respondé solo el texto del mensaje.', 1500);
+        + (cfg.idioma === 'en' ? 'Escribilo en inglés. ' : '') + 'Respondé solo el texto del mensaje.', 1500);
       return { mensaje: texto.trim() };
     },
   };

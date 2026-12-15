@@ -49,6 +49,8 @@ Una app para Windows con ventana propia, hecha con **Electron + React (JavaScrip
 - **4 proveedores de IA a elección:** Claude, o Gemini, Groq y OpenRouter, que tienen planes gratis. Cada uno tiene su guía paso a paso.
 - **Ofertas:** lista con puntaje y detalle (por qué te conviene, qué te falta, cómo postularse, fecha de cierre), carta editable y envío por Gmail **solo después de confirmar**.
 - **Postulaciones:** estado de cada una (enviada, sin respuesta, respondieron, entrevista), aviso de seguimiento a los 7 días y mensaje de seguimiento escrito por la IA.
+- **14 carreras:** programación, enfermería, análisis de datos y de sistemas, criminalística (con concursos del Ministerio Público), marketing, RR. HH., contabilidad, ventas, administración, diseño, logística, docencia, o la que escribas.
+- **Interfaz en castellano e inglés.**
 - **Ajustes:** varias búsquedas a la vez, búsqueda automática con el Programador de tareas de Windows (con horario de respaldo), tope por consultora y puntaje mínimo.
 - **Claves cifradas** con el almacén de credenciales de Windows (DPAPI, vía `safeStorage` de Electron). Los datos quedan en `%APPDATA%\Job Search Agent`.
 - **Importa tu historial** de los agentes de Python (perfil, base de ofertas, CVs y cartas).
@@ -56,7 +58,7 @@ Una app para Windows con ventana propia, hecha con **Electron + React (JavaScrip
 ```bash
 cd app
 npm install
-npm test        # 34 tests del motor, sin internet ni API key
+npm test        # 40 tests del motor, sin internet ni API key
 npm start       # compila la interfaz y abre la app
 npm run dist    # instalador de Windows (también lo arma GitHub Actions: workflow "instalador")
 ```
@@ -127,9 +129,8 @@ Los tests corren sin internet y sin API key: el LLM, IMAP y HTTP se simulan con 
 
 ## Próximos pasos
 
-- Más carreras en la app: análisis de sistemas, criminalística (concursos del Poder Judicial), relaciones públicas, administración y otras, cada una con sus fuentes.
+- Más fuentes propias por carrera (por ejemplo, actos públicos docentes y más organismos con concursos).
 - Más fuentes del sector público (hospitales municipales, Provincia de Buenos Aires).
-- Versión en inglés de la interfaz.
 
 ## Sobre el proyecto
 

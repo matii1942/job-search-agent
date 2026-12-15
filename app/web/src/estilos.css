@@ -136,3 +136,7 @@ th:first-child, td:first-child { padding-left: 18px; }
 .modal { background: var(--blanco); border-radius: 16px; padding: 22px 24px; width: min(640px, 100%); max-height: calc(100vh - 48px); overflow: auto; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--texto); color: #fff; padding: 12px 18px; border-radius: 12px; font-weight: 500; z-index: 30; max-width: 90vw; }
 .toast.error { background: var(--rojo); }
+
+.idiomas { display: flex; gap: 2px; padding: 3px; background: #F3F4F6; border-radius: 10px; }
+.idiomas button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--texto-3); font-size: 13px; font-weight: 600; }
+.idiomas button[aria-pressed="true"] { background: var(--blanco); color: var(--texto); box-shadow: 0 1px 2px rgba(0,0,0,.08); }

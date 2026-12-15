@@ -33,10 +33,11 @@ export function esIntermediario(motor, empresa, analisis = null) {
 }
 
 // ------------------------------------------------------------------ puntaje
-export async function puntuar(ia, motor, perfil, o, busqueda = null) {
+export async function puntuar(ia, motor, perfil, o, busqueda = null, idioma = 'es') {
   const r = rubro(motor, busqueda);
   const corto = Object.fromEntries(r.CAMPOS_PERFIL.filter((k) => k in perfil).map((k) => [k, perfil[k]]));
-  const reglas = (perfil.reglas_puntaje || []).map((x) => `- ${x}`).join('\n') || '- (sin reglas extra)';
+  let reglas = (perfil.reglas_puntaje || []).map((x) => `- ${x}`).join('\n') || '- (sin reglas extra)';
+  if (idioma === 'en') reglas += '\n- Escribi motivos, faltantes, alertas, proyecto_a_destacar y como_postular en ingles.';
   const texto = await ia.preguntar(rellenar(r.PROMPT, {
     hoy: hoyISO(), reglas_perfil: reglas, perfil: JSON.stringify(corto), empresa: o.empresa, titulo: o.titulo,
     ubicacion: o.ubicacion, extra: JSON.stringify(o.extra || {}), descripcion: (o.descripcion || '').slice(0, 6000),
@@ -46,7 +47,7 @@ export async function puntuar(ia, motor, perfil, o, busqueda = null) {
 
 // ------------------------------------------------------------------ corrida
 // opciones: { motor, perfil, db, ia (o null = sin IA), gmail: {usuario, clave}, maxIA, log }
-export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null, busqueda = null }) {
+export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null, busqueda = null, idioma = 'es' }) {
   const r = rubro(motor, busqueda);
   const prefiltro = r.crearPrefiltro(perfil);
   log('Buscando ofertas...');
@@ -91,7 +92,7 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
   for (let i = 0; i < lote.length; i += 1) {
     const o = lote[i];
     try {
-      const a = await puntuar(ia, motor, perfil, o, busqueda);
+      const a = await puntuar(ia, motor, perfil, o, busqueda, idioma);
       DB.guardarPuntaje(db, o.id, a);
       resumen.puntuadas += 1;
       log(`  [${i + 1}/${lote.length}] ${String(a.puntaje).padStart(3)}  ${o.empresa}: ${o.titulo}`);
