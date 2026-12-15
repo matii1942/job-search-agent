@@ -140,3 +140,15 @@ th:first-child, td:first-child { padding-left: 18px; }
 .idiomas { display: flex; gap: 2px; padding: 3px; background: #F3F4F6; border-radius: 10px; }
 .idiomas button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--texto-3); font-size: 13px; font-weight: 600; }
 .idiomas button[aria-pressed="true"] { background: var(--blanco); color: var(--texto); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+/* ---------- estado de la búsqueda */
+@keyframes girar { to { transform: rotate(360deg); } }
+.ruedita { display: inline-block; width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #BFDBFE; border-top-color: var(--azul); animation: girar .8s linear infinite; flex: none; }
+.ruedita.blanca { border-color: rgba(255,255,255,.4); border-top-color: #fff; }
+.ruedita.grande { width: 28px; height: 28px; border-width: 3px; }
+@media (prefers-reduced-motion: reduce) { .ruedita { animation-duration: 2.4s; } }
+.pildora { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #BFDBFE; background: var(--azul-claro); color: var(--azul-osc); font-size: 13px; font-weight: 600; }
+.estado-busqueda { display: flex; gap: 16px; align-items: center; background: var(--azul-claro); border: 1px solid #BFDBFE; border-radius: 16px; padding: 18px 22px; }
+.estado-busqueda.listo { background: var(--verde-claro); border-color: #86EFAC; }
+.barra { height: 6px; border-radius: 999px; background: #DBEAFE; overflow: hidden; margin-top: 6px; }
+.barra span { display: block; height: 100%; background: var(--azul); border-radius: 999px; transition: width .4s; }

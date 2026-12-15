@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { idioma, pedirIdioma, t } from '../i18n.js';
+import { PildoraBusqueda } from './corrida.jsx';
 
 export const Lupa = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -22,6 +23,7 @@ export function Cabecera({ pantalla, ir, derecha, sinNav }) {
         )}
       </div>
       <div className="fila" style={{ gap: 16 }}>
+        {pantalla !== 'ofertas' && <PildoraBusqueda ir={sinNav ? null : ir} />}
         {derecha}
         <div className="idiomas" role="group" aria-label={t('Idioma')}>
           {[['es', 'Español'], ['en', 'English']].map(([id, label]) => (

@@ -3,6 +3,7 @@ import { api, leerArchivo } from '../api.js';
 import { Cabecera } from '../comp/comunes.jsx';
 import { PROVEEDORES } from '../proveedores.js';
 import { t } from '../i18n.js';
+import { useBusqueda } from '../comp/corrida.jsx';
 
 export default function Configuracion({ estado, recargar, ir, avisar, setBusquedaId }) {
   const cfg = estado.config;
@@ -26,6 +27,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
   const [arrastrando, setArrastrando] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const inputCv = useRef();
+  const { iniciar } = useBusqueda();
   const prov = PROVEEDORES.find((p) => p.id === proveedor);
   const tieneClave = estado.claves[proveedor];
 
@@ -114,7 +116,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       }
       e = await recargar();
       setBusquedaId(b.id);
-      await api('buscar', { id: b.id });
+      await iniciar(b.id);
       ir('ofertas');
     } catch (err) {
       avisar(t(err.message), true);

@@ -126,3 +126,28 @@ test('importar una carpeta del agente de Python', async () => {
   await assert.rejects(s.llamar('importarCarpeta', { id, carpeta: datos }), /perfil.json/);
   await assert.rejects(s.llamar('ofertas', { id: '../../etc' }), /inválida|No existe/);
 });
+
+test('estado de la búsqueda: progreso, resumen y búsqueda automática en otro proceso', async () => {
+  const { s, datos } = armar();
+  await s.llamar('guardarSecretos', { api_claude: 'k' });
+  const { id } = await s.llamar('agregarBusqueda', { motor: 'programacion' });
+  writeFileSync(join(datos, 'busquedas', id, 'perfil.json'), JSON.stringify(PERFIL_EJEMPLO));
+  const fin = await s.buscar();
+  assert.equal(fin.activa, false);
+  assert.equal(fin.progreso.fase, 'puntaje');
+  assert.equal(fin.progreso.deTotal, 2);
+  assert.equal(fin.resumen.nuevas, 2);
+  assert.ok(!existsSync(join(datos, 'buscando.json')));
+
+  // otro proceso vivo (la tarea programada) está buscando: la ventana lo ve y no arranca otra
+  writeFileSync(join(datos, 'buscando.json'), JSON.stringify({ pid: process.ppid, inicio: new Date().toISOString(),
+    progreso: { busqueda: 'Programación y datos', fase: 'fuentes' }, lineas: ['== Programación y datos =='] }));
+  const ext = await s.llamar('corrida');
+  assert.equal(ext.activa, true);
+  assert.equal(ext.externa, true);
+  await assert.rejects(s.llamar('buscar', {}), /automática/);
+  // si ese proceso ya no existe, el aviso se borra solo
+  writeFileSync(join(datos, 'buscando.json'), JSON.stringify({ pid: 999999, inicio: new Date().toISOString() }));
+  assert.equal((await s.llamar('corrida')).activa, false);
+  assert.ok(!existsSync(join(datos, 'buscando.json')));
+});

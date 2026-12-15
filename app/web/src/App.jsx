@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
-import { alCambiarIdioma, setIdioma } from './i18n.js';
+import { alCambiarIdioma, setIdioma, t } from './i18n.js';
 import { Toast } from './comp/comunes.jsx';
+import { ProveedorBusqueda } from './comp/corrida.jsx';
 import Configuracion from './pantallas/Configuracion.jsx';
 import { AyudaApi, AyudaGmail } from './pantallas/Ayudas.jsx';
 import Ofertas from './pantallas/Ofertas.jsx';
@@ -54,10 +55,15 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  const alTerminar = useCallback((c) => {
+    recargar();
+    avisar(c.resumen ? t('Búsqueda terminada: {0} ofertas nuevas pasaron el filtro.', [c.resumen.nuevas]) : t('Búsqueda terminada.'));
+  }, [recargar, avisar]);
+
   if (!estado || !pantalla) return <div className="vacio">Cargando…</div>;
   const comun = { estado, setEstado, recargar, ir, avisar, pantalla, busquedaId, setBusquedaId };
   return (
-    <>
+    <ProveedorBusqueda alTerminar={alTerminar}>
       {pantalla === 'config' && <Configuracion {...comun} />}
       {pantalla === 'ayuda-api' && <AyudaApi volver={() => ir(volverA)} proveedor={estado.config.proveedor} />}
       {pantalla === 'ayuda-gmail' && <AyudaGmail volver={() => ir(volverA)} />}
@@ -65,6 +71,6 @@ export default function App() {
       {pantalla === 'postulaciones' && <Postulaciones {...comun} />}
       {pantalla === 'ajustes' && <Ajustes {...comun} />}
       <Toast toast={toast} />
-    </>
+    </ProveedorBusqueda>
   );
 }
