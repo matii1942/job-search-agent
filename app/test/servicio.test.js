@@ -151,3 +151,31 @@ test('estado de la búsqueda: progreso, resumen y búsqueda automática en otro 
   assert.equal((await s.llamar('corrida')).activa, false);
   assert.ok(!existsSync(join(datos, 'buscando.json')));
 });
+
+test('descartadas: motivos, resumen y recuperar', async () => {
+  const { s, datos } = armar();
+  await s.llamar('guardarSecretos', { api_claude: 'k' });
+  const { id } = await s.llamar('agregarBusqueda', { motor: 'programacion' });
+  writeFileSync(join(datos, 'busquedas', id, 'perfil.json'), JSON.stringify(PERFIL_EJEMPLO));
+  await s.buscar();
+  await s.llamar('guardarConfig', { limites: { puntaje: 85 } }); // BC (81) queda debajo del mínimo
+  let d = await s.llamar('descartadas', { id });
+  const porTitulo = Object.fromEntries(d.descartadas.map((o) => [o.titulo, o]));
+  assert.match(porTitulo['Sales Manager'].motivo, /seniority|rol/);
+  assert.equal(porTitulo['React Developer'].tipo, 'puntaje');
+  assert.deepEqual(d.resumen.map(([c]) => c).sort(), ['puntaje bajo', 'rol no relacionado']);
+  // la que filtró el prefiltro: se recupera y la IA la puntúa en el momento
+  let r = await s.llamar('recuperar', { id, n: porTitulo['Sales Manager'].n });
+  assert.equal(r.puntuada, true);
+  // la de puntaje bajo: vuelve a Ofertas aunque no llegue al mínimo
+  await s.llamar('recuperar', { id, n: porTitulo['React Developer'].n });
+  const ofs = (await s.llamar('ofertas', { id })).ofertas;
+  assert.deepEqual(ofs.map((o) => o.titulo).sort(), ['Full Stack Developer', 'React Developer', 'Sales Manager']);
+  assert.ok(ofs.find((o) => o.titulo === 'React Developer').recuperada);
+  d = await s.llamar('descartadas', { id });
+  assert.equal(d.descartadas.length, 0);
+  // una que descartaste vos también aparece y se puede recuperar
+  await s.llamar('marcar', { id, n: ofs[0].n, estado: 'descartada' });
+  d = await s.llamar('descartadas', { id });
+  assert.equal(d.descartadas[0].motivo, 'la descartaste vos');
+});
