@@ -27,6 +27,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
   const [arrastrando, setArrastrando] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const inputCv = useRef();
+  const yaUsa = estado.busquedas.some((b) => b.tienePerfil);
   const { iniciar } = useBusqueda();
   const prov = PROVEEDORES.find((p) => p.id === proveedor);
   const tieneClave = estado.claves[proveedor];
@@ -133,8 +134,11 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
 
   return (
     <>
-      <Cabecera pantalla="config" ir={ir} sinNav={!estado.busquedas.some((b) => b.tienePerfil)} />
+      <Cabecera pantalla="config" ir={ir} sinNav={!yaUsa} />
       <main className="contenido angosto">
+        {yaUsa && (
+          <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => ir('ofertas')}>{t('← Volver a Ofertas')}</button>
+        )}
         <div className="col">
           <h1>{t('Configurá tu búsqueda')}</h1>
           <span className="sub">{t('Tus datos quedan guardados solo en tu compu. Podés cambiar todo después.')}</span>
@@ -254,9 +258,17 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
 
         <div className="fila entre">
           <span className="sub">{t('Nada se envía sin tu confirmación.')}</span>
+          <div className="fila">
+          {yaUsa && (
+            <button type="button" className="btn" disabled={!!ocupado} onClick={async () => {
+              setOcupado('guardar');
+              try { await guardarClaves(); avisar(t('Cambios guardados.')); ir('ofertas'); } catch (err) { avisar(t(err.message), true); } finally { setOcupado(''); }
+            }}>{ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}</button>
+          )}
           <button type="button" className="btn prim" onClick={empezar} disabled={!!ocupado}>
             {ocupado === 'perfil' ? t('Armando tu perfil con la IA…') : ocupado === 'empezar' ? t('Guardando…') : estado.busquedas.some((x) => x.tienePerfil) ? t('Guardar y buscar') : t('Empezar a buscar')}
           </button>
+          </div>
         </div>
       </main>
     </>

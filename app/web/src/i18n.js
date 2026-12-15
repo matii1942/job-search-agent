@@ -1,5 +1,9 @@
 // Traducciones de la interfaz. Las claves son los textos en castellano; si falta una, se muestra el original.
 const EN = {
+ "Configuración": "Setup",
+ "← Volver a Ofertas": "← Back to Offers",
+ "Guardar sin buscar": "Save without searching",
+ "Cambios guardados.": "Changes saved.",
  "Preparando la búsqueda…": "Getting the search ready…",
  "Comparando ofertas con tu CV: {0} de {1}": "Comparing offers with your CV: {0} of {1}",
  "Filtrando las ofertas nuevas…": "Filtering the new offers…",
