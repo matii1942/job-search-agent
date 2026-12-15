@@ -2,31 +2,21 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { abrir, api } from '../api.js';
 import { Cabecera, colorPuntaje, Modal, Pestanas } from '../comp/comunes.jsx';
 import { t } from '../i18n.js';
+import { etapa, Ruedita, useBusqueda } from '../comp/corrida.jsx';
 
 const FILTROS = [
   ['todas', 'Todas'], ['cierra', 'Por cerrar'], ['mail', 'Aceptan mail'], ['directas', 'Sin consultoras'],
 ];
 
-export function useCorrida(estado, recargar) {
-  const [corrida, setCorrida] = useState(estado.corrida);
-  useEffect(() => {
-    if (!corrida.activa) return undefined;
-    const t = setInterval(async () => {
-      const c = await api('corrida');
-      setCorrida(c);
-      if (!c.activa) recargar();
-    }, 1200);
-    return () => clearInterval(t);
-  }, [corrida.activa, recargar]);
-  return [corrida, setCorrida];
-}
-
 export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setBusquedaId }) {
   const [ofertas, setOfertas] = useState(null);
   const [filtro, setFiltro] = useState('todas');
   const [selN, setSelN] = useState(null);
-  const [corrida, setCorrida] = useCorrida(estado, recargar);
+  const { corrida: c, iniciar } = useBusqueda();
+  const corrida = c || { activa: false, lineas: [] };
   const [verLog, setVerLog] = useState(false);
+  const [ocultarFin, setOcultarFin] = useState(() => !c?.activa);
+  useEffect(() => { if (corrida.activa) setOcultarFin(false); }, [corrida.activa]);
   const b = estado.busquedas.find((x) => x.id === busquedaId);
 
   const cargar = useCallback(async () => {
@@ -48,8 +38,8 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
 
   async function buscarAhora() {
     try {
-      setCorrida(await api('buscar', {}));
-      setVerLog(true);
+      await iniciar();
+      setOcultarFin(false);
     } catch (e) {
       avisar(t(e.message), true);
     }
@@ -73,7 +63,7 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
     <>
       <Cabecera pantalla="ofertas" ir={ir} derecha={
         <button type="button" className="btn prim" onClick={buscarAhora} disabled={corrida.activa}>
-          {corrida.activa ? t('Buscando…') : t('Buscar ahora')}
+          {corrida.activa ? <><Ruedita blanca /> {t('Buscando…')}</> : t('Buscar ahora')}
         </button>} />
       <main className="contenido">
         <div className="titulo-pag">
@@ -88,14 +78,34 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
           )}
         </div>
 
-        {(corrida.activa || verLog) && corrida.lineas.length > 0 && (
-          <section className="tarjeta" style={{ gap: 10 }} aria-live="polite">
-            <div className="fila entre">
-              <h3>{corrida.activa ? t('Buscando ofertas…') : t('Búsqueda terminada')}</h3>
-              {!corrida.activa && <button type="button" className="btn chico" onClick={() => setVerLog(false)}>{t('Ocultar')}</button>}
+        {corrida.activa && (
+          <section className="estado-busqueda" aria-live="polite">
+            <span className="ruedita grande" aria-hidden="true" />
+            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <h3>{corrida.externa ? t('La búsqueda automática está en curso') : t('Buscando ofertas…')}</h3>
+              <span>{etapa(corrida)}</span>
+              {corrida.progreso?.fase === 'puntaje' && corrida.progreso.deTotal > 0 && (
+                <div className="barra" role="progressbar" aria-valuemin={0} aria-valuemax={corrida.progreso.deTotal} aria-valuenow={corrida.progreso.actual}>
+                  <span style={{ width: `${Math.round((corrida.progreso.actual * 100) / corrida.progreso.deTotal)}%` }} />
+                </div>
+              )}
+              <span className="chico sub">{t('Puede tardar unos minutos. Podés seguir usando la app: las ofertas aparecen acá cuando termine.')}</span>
             </div>
-            <div className="consola">{corrida.lineas.slice(-60).join('\n')}</div>
+            <button type="button" className="btn chico" onClick={() => setVerLog(!verLog)}>{verLog ? t('Ocultar detalle') : t('Ver detalle')}</button>
           </section>
+        )}
+        {!corrida.activa && corrida.fin && !ocultarFin && (
+          <section className="estado-busqueda listo" aria-live="polite">
+            <div className="col" style={{ gap: 2, flex: 1 }}>
+              <h3>{t('Búsqueda terminada')}</h3>
+              <span>{t('{0} ofertas nuevas pasaron el filtro. Abajo están las recomendadas.', [corrida.resumen?.nuevas ?? 0])}</span>
+            </div>
+            <button type="button" className="btn chico" onClick={() => setVerLog(!verLog)}>{verLog ? t('Ocultar detalle') : t('Ver detalle')}</button>
+            <button type="button" className="btn chico" onClick={() => { setOcultarFin(true); setVerLog(false); }}>{t('Ocultar')}</button>
+          </section>
+        )}
+        {verLog && (corrida.lineas || []).length > 0 && (corrida.activa || !ocultarFin) && (
+          <div className="consola">{corrida.lineas.slice(-60).join('\n')}</div>
         )}
 
         {!b.tienePerfil && (
@@ -110,7 +120,9 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
 
         {ofertas && !visibles.length ? (
           <div className="tarjeta vacio">
-            {ofertas.length ? t('Ninguna oferta coincide con este filtro.') : t('Todavía no hay ofertas recomendadas. Tocá "Buscar ahora" o esperá la búsqueda automática.')}
+            {ofertas.length ? t('Ninguna oferta coincide con este filtro.')
+              : corrida.activa ? t('Todavía no hay resultados: la búsqueda sigue en curso.')
+                : t('Todavía no hay ofertas recomendadas. Tocá "Buscar ahora" o esperá la búsqueda automática.')}
           </div>
         ) : (
           <div className="dos-paneles">

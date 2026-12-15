@@ -1,6 +1,6 @@
 // Todo lo que la ventana le puede pedir al motor. Lo usan el proceso principal de Electron (por IPC) y la linea de comandos.
 // secretos: { leer(nombre) -> string|null, guardar(nombre, valor) }   agenda: { aplicar(auto) -> string }
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import * as DB from './db.js';
@@ -119,18 +119,64 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
   }
 
   // -------------------------------------------------------------- corridas (una a la vez)
+  // Mientras busca, deja un archivo "buscando.json" con el progreso: así la ventana también ve
+  // la búsqueda automática, que corre en otro proceso.
+  const archivoBuscando = join(datos, 'buscando.json');
   const corrida = {
-    activa: false, lineas: [], inicio: null, fin: null,
-    estado() { return { activa: this.activa, lineas: this.lineas.slice(-300), inicio: this.inicio, fin: this.fin }; },
+    activa: false, lineas: [], inicio: null, fin: null, progreso: null, resumen: null,
+    estado() {
+      if (!this.activa) {
+        const externa = corridaExterna();
+        if (externa) return externa;
+      }
+      return { activa: this.activa, lineas: this.lineas.slice(-300), inicio: this.inicio, fin: this.fin,
+        progreso: this.progreso, resumen: this.resumen, externa: false };
+    },
   };
+  function corridaExterna() {
+    if (!existsSync(archivoBuscando)) return null;
+    try {
+      const c = JSON.parse(readFileSync(archivoBuscando, 'utf8'));
+      if (c.pid === process.pid) return null;
+      const vieja = Date.now() - Date.parse(c.inicio) > 3 * 3600000;
+      let viva = true;
+      try { process.kill(c.pid, 0); } catch (e) { viva = e.code === 'EPERM'; }
+      if (vieja || !viva) { rmSync(archivoBuscando, { force: true }); return null; }
+      return { ...c, activa: true, externa: true };
+    } catch {
+      return null;
+    }
+  }
+  function anotarProgreso(linea) {
+    const p = corrida.progreso || { busqueda: '', n: 0, total: 0, fase: 'fuentes', actual: 0, deTotal: 0, nuevas: 0 };
+    let m;
+    if ((m = linea.match(/^== (.+) ==$/))) Object.assign(p, { busqueda: m[1], n: p.n + 1, fase: 'fuentes', actual: 0, deTotal: 0 });
+    else if ((m = linea.match(/^\s*\[(\d+)\/(\d+)\]/))) Object.assign(p, { fase: 'puntaje', actual: +m[1], deTotal: +m[2] });
+    else if ((m = linea.match(/^(\d+) nuevas pasan el filtro/))) { p.nuevas += +m[1]; p.fase = 'filtro'; }
+    corrida.progreso = p;
+  }
 
   async function buscar(soloId = null, log = null) {
     if (corrida.activa) throw new ErrorUsuario('Ya hay una búsqueda en curso.');
-    Object.assign(corrida, { activa: true, lineas: [], inicio: new Date().toISOString(), fin: null });
-    const anotar = (t) => { corrida.lineas.push(String(t)); log?.(t); };
+    if (corridaExterna()) throw new ErrorUsuario('La búsqueda automática está en curso: esperá a que termine.');
+    Object.assign(corrida, { activa: true, lineas: [], inicio: new Date().toISOString(), fin: null, progreso: null, resumen: null });
+    let guardado = 0;
+    const anotar = (t) => {
+      corrida.lineas.push(String(t));
+      anotarProgreso(String(t));
+      log?.(t);
+      if (Date.now() - guardado > 1000) { // como mucho una escritura por segundo
+        guardado = Date.now();
+        try {
+          writeFileSync(archivoBuscando, JSON.stringify({ pid: process.pid, inicio: corrida.inicio, progreso: corrida.progreso,
+            lineas: corrida.lineas.slice(-80) }));
+        } catch { /* sin acceso al disco: no es grave */ }
+      }
+    };
     try {
       const cfg = leerCfg();
       const activas = cfg.busquedas.filter((b) => b.activa !== false && (!soloId || b.id === soloId));
+      corrida.progreso = { busqueda: '', n: 0, total: activas.length, fase: 'fuentes', actual: 0, deTotal: 0, nuevas: 0 };
       if (!activas.length) anotar('No hay búsquedas activas.');
       const iaCfg = ia(cfg, true);
       if (!iaCfg) anotar('Sin API key: busca y filtra, pero no calcula puntajes.');
@@ -148,6 +194,8 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     } finally {
       corrida.activa = false;
       corrida.fin = new Date().toISOString();
+      corrida.resumen = { nuevas: corrida.progreso?.nuevas || 0 };
+      rmSync(archivoBuscando, { force: true });
     }
     return corrida.estado();
   }
@@ -355,7 +403,8 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
 
     buscar: ({ id } = {}) => {
       if (corrida.activa) throw new ErrorUsuario('Ya hay una búsqueda en curso.');
-      buscar(id || null); // sigue en segundo plano; la ventana consulta "corrida"
+      if (corridaExterna()) throw new ErrorUsuario('La búsqueda automática está en curso: esperá a que termine.');
+      buscar(id || null).catch(() => {}); // sigue en segundo plano; la ventana consulta "corrida"
       return corrida.estado();
     },
 
