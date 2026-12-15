@@ -1,5 +1,15 @@
 // Traducciones de la interfaz. Las claves son los textos en castellano; si falta una, se muestra el original.
 const EN = {
+ "Tu CV": "Your CV",
+ "En castellano:": "In Spanish:",
+ "En inglés:": "In English:",
+ "Pasar a inglés": "Move to English",
+ "Pasar a castellano": "Move to Spanish",
+ "sin cargar": "not uploaded",
+ "Cargar CV": "Upload CV",
+ "Lo cargué como CV en inglés.": "I uploaded it as your English CV.",
+ "Lo cargué como CV en castellano.": "I uploaded it as your Spanish CV.",
+ "La app detecta el idioma del CV. Con uno solo, las cartas y el CV adjunto van en ese idioma; con los dos, en el idioma de cada oferta.": "The app detects the CV language. With only one, letters and the attached CV use that language; with both, each offer's language.",
  "remoto": "remote",
  "hibrido": "hybrid",
  "presencial": "on-site",

@@ -11,6 +11,14 @@ export async function textoPdf(ruta) {
   return String(text || '').trim();
 }
 
+// Idioma de un CV por sus palabras mas comunes: 'es' o 'en'
+const PAL_ES = /\b(de|la|el|los|las|que|en|con|para|por|una?|experiencia|años|desarrollo|gestión|conocimientos|habilidades|educación|idiomas|actualidad)\b/gi;
+const PAL_EN = /\b(the|and|of|to|in|with|for|an?|experience|years|development|management|skills|education|languages|present|developed|worked)\b/gi;
+export function detectarIdioma(texto) {
+  const t = String(texto || '').slice(0, 20000);
+  return (t.match(PAL_EN) || []).length > (t.match(PAL_ES) || []).length ? 'en' : 'es';
+}
+
 const PROMPT_SUGERIR = `Leé este CV y respondé SOLO un JSON valido:
 {"nombre": str, "carrera": una de {carreras}, "carrera_otra": str (solo si carrera es "otro": el nombre de su carrera),
  "puestos": [hasta 6 puestos concretos a los que esta persona deberia postularse, en castellano, cortos]}
