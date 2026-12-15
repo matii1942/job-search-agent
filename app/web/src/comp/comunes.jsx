@@ -9,7 +9,7 @@ export const Lupa = () => (
 );
 
 export function Cabecera({ pantalla, ir, derecha, sinNav }) {
-  const items = [['ofertas', t('Ofertas')], ['postulaciones', t('Postulaciones')], ['ajustes', t('Ajustes')]];
+  const items = [['ofertas', t('Ofertas')], ['postulaciones', t('Postulaciones')], ['ajustes', t('Ajustes')], ['config', t('Configuración')]];
   return (
     <header className="cabecera">
       <div className="izq">
