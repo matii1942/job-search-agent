@@ -1,10 +1,15 @@
 # Job Search Agent
 
+**[⬇️ Download for Windows](https://github.com/matii1942/job-search-agent/releases/latest)**
+
+![Job Search Agent: recommended offers](docs/capturas/offers-en.png)
+
 **An LLM-powered job search assistant that finds, filters and ranks job offers against your profile — and never applies without your approval.**
 
 [![tests](https://github.com/matii1942/job-search-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/matii1942/job-search-agent/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![LLM](https://img.shields.io/badge/LLM-Claude-orange)
+![LLM](https://img.shields.io/badge/LLM-Claude%20%C2%B7%20Gemini%20%C2%B7%20Groq%20%C2%B7%20OpenRouter-orange)
+![Electron](https://img.shields.io/badge/app-Electron%20%2B%20React-47848F)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 🇪🇸 [Leer en castellano](README.es.md)
@@ -76,6 +81,10 @@ flowchart LR
 | `empresas.json` / `consultoras.json` | Sources, and staffing agencies + caps |
 
 ## Desktop app (`app/`)
+
+| Applications | Dismissed offers |
+|---|---|
+| ![Applications](docs/capturas/applications-en.png) | ![Dismissed](docs/capturas/descartadas.png) |
 
 A Windows app with its own window, built with **Electron + React (JavaScript)** and a **Node.js** engine that does the same as the Python agents. It is meant for anyone to use, no terminal needed:
 

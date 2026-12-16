@@ -1,5 +1,9 @@
 # Agente de búsqueda de empleo
 
+**[⬇️ Descargar para Windows](https://github.com/matii1942/job-search-agent/releases/latest)**
+
+![Job Search Agent: ofertas recomendadas](docs/capturas/ofertas.png)
+
 **Un asistente de búsqueda de empleo con IA que encuentra, filtra y ordena ofertas según tu perfil, y nunca se postula sin tu aprobación.**
 
 🇬🇧 [Read in English](README.md)
@@ -42,6 +46,10 @@ Incluye dos agentes que comparten el mismo núcleo:
 - **Tus datos quedan en tu compu.** El perfil, los CV, la base, las cartas y las claves nunca salen de tu máquina y están en `.gitignore`.
 
 ## App de escritorio (`app/`)
+
+| Postulaciones | Descartadas |
+|---|---|
+| ![Postulaciones](docs/capturas/postulaciones.png) | ![Descartadas](docs/capturas/descartadas.png) |
 
 Una app para Windows con ventana propia, hecha con **Electron + React (JavaScript)** y un motor en **Node.js** que hace lo mismo que los agentes de Python. Está pensada para que la pueda usar cualquier persona, sin terminal:
 
