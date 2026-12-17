@@ -39,6 +39,8 @@ export const RESIDENCIA = new RegExp(
   + `|(?:work authorization|right to work|work permit|permiso de trabajo)\\s+(?:${W}\\s+){0,3}?(?:in|en)\\s+${P}`
   + `|only (?:candidates|applicants) (?:based |located )?in ${P}`, 'iu');
 
+export const CLAVE = ROLES_OK;
+
 export function crearPrefiltro(perfil) {
   const siempre = perfil?.prefiltro?.siempre_incluir || [];
   const rolEspecial = siempre.length ? new RegExp(siempre.map((x) => `(?:${x})`).join('|'), 'i') : /(?!x)x/;

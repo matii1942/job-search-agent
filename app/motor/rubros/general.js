@@ -120,7 +120,7 @@ Responde SOLO un JSON valido, sin texto extra:
 "es_intermediario" = true si la empresa que publica es consultora o agencia que busca para un tercero.`;
 
   return {
-    EMPRESAS, CONSULTORAS, PERFIL_EJEMPLO, PROMPT, crearPrefiltro, fuentes,
+    EMPRESAS, CONSULTORAS, PERFIL_EJEMPLO, PROMPT, crearPrefiltro, fuentes, CLAVE: palabras || regexDePuestos(def.puestos) || /(?!x)x/,
     CAMPOS_PERFIL: ['identity', 'target', 'skills', 'experience', 'education', 'certifications', 'differentiators'],
   };
 }

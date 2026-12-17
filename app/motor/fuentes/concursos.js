@@ -34,11 +34,11 @@ function lineasConOffset(texto) {
 }
 
 // Devuelve [{clave, titulo, descripcion, pdfs}] por cada llamado que menciona enfermeria.
-export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true, claveRe = ENF) {
+export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true, claveRe = ENF, llamadoRe = LLAMADO) {
   const lineas = lineasConOffset(texto);
   const crudas = lineas.map(([l], i) => i).filter((i) => {
     const l = lineas[i][0];
-    return claveRe.test(l) && (LLAMADO.test(l) || !exigeLlamado) && l.length > 25;
+    return claveRe.test(l) && (llamadoRe.test(l) || !exigeLlamado) && l.length > 25;
   });
   // titulo + subtitulo del mismo llamado (2 lineas seguidas o casi) = un solo llamado
   const marcas = [];
@@ -98,6 +98,8 @@ export async function concursosGcaba(indiceUrl, { log } = {}) {
   }
   return salida;
 }
+
+export { ENF };
 
 export async function paginasExtra(paginas, { log, claveRe = ENF, exigeLlamado = false, tipo = 'pagina monitoreada' } = {}) {
   const salida = [];

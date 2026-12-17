@@ -1,7 +1,7 @@
 {
   "name": "job-search-agent",
   "productName": "Job Search Agent",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Busca ofertas de trabajo, las compara con tu CV y te ayuda a postularte.",
   "author": "Matías Ariel Acosta",
   "license": "MIT",

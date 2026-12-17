@@ -4,7 +4,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { basename, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import * as DB from './db.js';
-import { correr, esIntermediario, ofertasDescartadas, ofertasRecomendadas, puntuar, recuperar, RUBROS } from './agente.js';
+import { correr, esIntermediario, ofertasDescartadas, ofertasRecomendadas, puntuar, recuperar, rubro, RUBROS } from './agente.js';
 import { crearIA, PROVEEDORES } from './ia.js';
 import { probarGmail } from './fuentes/mail.js';
 import { armarMail, enviar, escribirCarta } from './postular.js';
@@ -20,7 +20,7 @@ export const MOTORES = [
     fuentes: 'Get on Board, We Work Remotely, RemoteOK, páginas de empleo de empresas y tus alertas de LinkedIn, Bumeran, ZonaJobs, Computrabajo, Indeed y Torre.' },
   { motor: 'enfermeria', nombre: 'Enfermería',
     puestos: ['Enfermero/a profesional', 'Terapia intensiva', 'Guardia'],
-    fuentes: 'Concursos de los hospitales de la Ciudad de Buenos Aires y de la Provincia, y tus alertas de mail.' },
+    fuentes: 'Concursos de los hospitales de la Ciudad y de la Provincia, boletines oficiales de municipios de Zona Sur (Quilmes, Lanús, Avellaneda, Berazategui, Florencio Varela) y tus alertas de mail.' },
 ];
 for (const [motor, c] of Object.entries(CARRERAS)) MOTORES.push({ motor, nombre: c.nombre, puestos: c.puestos, fuentes: c.fuentes, nota: c.nota || '' });
 MOTORES.push({ motor: 'otro', nombre: 'Otra carrera', puestos: [], fuentes: 'Get on Board y tus alertas de mail, con los puestos que escribas.', otro: true });
@@ -184,7 +184,13 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         anotar(`== ${b.nombre} ==`);
         let perfil;
         try { perfil = perfilDe(b); } catch (e) { anotar(e.message); continue; }
-        await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA, log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b, idioma: cfg.idioma }));
+        const dir = carpetaBusqueda(b.id);
+        const archivoMemoria = join(dir, 'memoria.json');
+        const memoria = existsSync(archivoMemoria) ? JSON.parse(readFileSync(archivoMemoria, 'utf8')) : {};
+        const r = await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA,
+          log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b, idioma: cfg.idioma, memoria }));
+        writeFileSync(archivoMemoria, JSON.stringify(memoria));
+        writeFileSync(join(dir, 'fuentes.json'), JSON.stringify({ fecha: new Date().toISOString(), fuentes: r.fuentes || [] }));
       }
       const c = leerCfg();
       c.ultimaCorrida = hoyISO();
@@ -415,6 +421,44 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
       const b = busqueda(cfg, id);
       return { ofertas: conDb(b, (db) => ofertasRecomendadas(db, b.motor, {
         puntajeMin: cfg.limites.puntaje, topes: cfg.limites, avisarRepetidas: cfg.avisarRepetidas })) };
+    },
+
+    // Qué fuentes revisa esta búsqueda y cómo salió cada una en la última búsqueda
+    fuentes: ({ id }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      const r = rubro(b.motor, b);
+      const f = join(carpetaBusqueda(b.id), 'fuentes.json');
+      const ultima = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
+      const configuradas = [...r.fuentes({}).map(([nombre]) => ({ nombre, propia: false })),
+        ...(b.paginas || []).map((p) => ({ nombre: p.nombre, url: p.url, propia: true })),
+        ...(r.EMPRESAS.alertas_mail?.activo ? [{ nombre: 'alertas de Gmail', propia: false }] : [])];
+      const porNombre = new Map((ultima?.fuentes || []).map((x) => [x.nombre, x]));
+      return {
+        fecha: ultima?.fecha || null,
+        fuentes: configuradas.map((c) => ({ ...c, ...(porNombre.get(c.nombre) || { cantidad: null, error: null }) })),
+        noCubre: r.NO_CUBRE || '',
+      };
+    },
+
+    agregarPagina: ({ id, nombre, url }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      let u;
+      try { u = new URL(String(url || '').trim()); } catch { throw new ErrorUsuario('La dirección no es válida: copiala desde el navegador (empieza con https://).'); }
+      if (!/^https?:$/.test(u.protocol)) throw new ErrorUsuario('La dirección tiene que empezar con https://');
+      const n = String(nombre || '').trim() || u.hostname;
+      b.paginas = [...(b.paginas || []).filter((p) => p.url !== u.href), { nombre: n.slice(0, 80), url: u.href, ubicacion: '' }];
+      guardarCfg(cfg);
+      return { ...estado(), ...acciones.fuentes({ id }) };
+    },
+
+    quitarPagina: ({ id, url }) => {
+      const cfg = leerCfg();
+      const b = busqueda(cfg, id);
+      b.paginas = (b.paginas || []).filter((p) => p.url !== url);
+      guardarCfg(cfg);
+      return { ...estado(), ...acciones.fuentes({ id }) };
     },
 
     descartadas: ({ id }) => {

@@ -66,7 +66,7 @@ Una app para Windows con ventana propia, hecha con **Electron + React (JavaScrip
 ```bash
 cd app
 npm install
-npm test        # 44 tests del motor, sin internet ni API key
+npm test        # 47 tests del motor, sin internet ni API key
 npm start       # compila la interfaz y abre la app
 npm run dist    # instalador de Windows (también lo arma GitHub Actions: workflow "instalador")
 ```

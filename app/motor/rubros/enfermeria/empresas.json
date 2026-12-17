@@ -12,10 +12,33 @@
   },
   "paginas_extra": [
     {
-      "nombre": "Provincia de Buenos Aires - Llamados a concurso en hospitales",
+      "nombre": "Hospitales de la Provincia de Buenos Aires (llamados a concurso)",
       "url": "https://www.gba.gob.ar/saludprovincia/llamados_concurso/llamados_a_concurso_hospitales",
       "ubicacion": "Provincia de Buenos Aires"
     }
   ],
-  "_paginas_extra_ayuda": "Podes sumar paginas de 'Trabaja con nosotros' de hospitales o municipios: nombre, url y ubicacion. El agente avisa cuando aparece un texto nuevo que mencione enfermeria."
+  "_paginas_extra_ayuda": "Podes sumar paginas de 'Trabaja con nosotros' de hospitales o municipios: nombre, url y ubicacion. El agente avisa cuando aparece un texto nuevo que mencione enfermeria.",
+  "boletines_municipales": [
+    {
+      "nombre": "Quilmes",
+      "ciudad": 101
+    },
+    {
+      "nombre": "Lanús",
+      "ciudad": 67
+    },
+    {
+      "nombre": "Avellaneda",
+      "ciudad": 6
+    },
+    {
+      "nombre": "Berazategui",
+      "ciudad": 13
+    },
+    {
+      "nombre": "Florencio Varela",
+      "ciudad": 42
+    }
+  ],
+  "_boletines_ayuda": "Municipios que publican sus decretos en el SIBOM (sibom.slyt.gba.gob.ar/cities). Almirante Brown, Lomas de Zamora y Esteban Echeverría no publican ahí."
 }

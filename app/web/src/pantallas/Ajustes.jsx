@@ -196,6 +196,7 @@ function Busqueda({ b, setEstado, avisar, ir }) {
       <div className="col">
         <span className="mini">{t('Dónde busca')}</span>
         <span className="sub">{t(b.info?.fuentes || '')}</span>
+        <Fuentes b={b} avisar={avisar} />
       </div>
       {b.info?.nota && <div className="aviso azul">{t(b.info.nota)}</div>}
       <div className="fila">
@@ -258,4 +259,91 @@ function Agregar({ estado, setEstado, avisar }) {
       )}
     </div>
   );
+}
+
+function Fuentes({ b, avisar }) {
+  const [abierto, setAbierto] = useState(false);
+  const [datos, setDatos] = useState(null);
+  const [nombre, setNombre] = useState('');
+  const [url, setUrl] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  async function cargar() {
+    try { setDatos(await api('fuentes', { id: b.id })); } catch (e) { avisar(t(e.message), true); }
+  }
+  async function agregar(e) {
+    e.preventDefault();
+    setOcupado(true);
+    try {
+      setDatos(await api('agregarPagina', { id: b.id, nombre, url }));
+      setNombre(''); setUrl('');
+      avisar(t('Página agregada: se revisa en la próxima búsqueda.'));
+    } catch (err) { avisar(t(err.message), true); } finally { setOcupado(false); }
+  }
+  async function quitar(u) {
+    try { setDatos(await api('quitarPagina', { id: b.id, url: u })); } catch (err) { avisar(t(err.message), true); }
+  }
+
+  if (!abierto) {
+    return <button type="button" className="btn enlace chico" style={{ alignSelf: 'flex-start' }}
+      onClick={() => { setAbierto(true); cargar(); }}>{t('Ver cada fuente y cómo salió →')}</button>;
+  }
+  const fecha = datos?.fecha ? new Date(datos.fecha).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }) : null;
+  return (
+    <div className="col" style={{ gap: 8, marginTop: 4 }}>
+      <span className="chico sub">{fecha ? t('Última revisión: {0}', [fecha]) : t('Todavía no se hizo ninguna búsqueda con estas fuentes.')}</span>
+      {!datos ? <span className="chico sub">{t('Cargando…')}</span> : (
+        <ul className="fuentes">
+          {agrupar(datos.fuentes).map((f) => (
+            <li key={f.nombre + (f.url || '')}>
+              <span className={`punto ${f.error || (f.grupo && f.errores === f.grupo) ? 'mal' : f.cantidad === null ? 'nada' : 'bien'}`} aria-hidden="true" />
+              <div className="col" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+                <span style={{ fontWeight: 600 }}>{t(f.nombre)}{f.propia && <span className="etiqueta" style={{ marginLeft: 8 }}>{t('agregada por vos')}</span>}</span>
+                <span className="chico sub">
+                  {f.grupo ? (f.cantidad === null ? t('{0} búsquedas · todavía no se revisó', [f.grupo]) : t('{0} búsquedas · {1} avisos encontrados', [f.grupo, f.cantidad]))
+                    : f.error ? t('Falló: {0}', [t(f.error)]) : f.cantidad === null ? t('Todavía no se revisó') : t('{0} avisos encontrados', [f.cantidad])}
+                  {f.grupo && f.errores > 0 ? ` · ${t('{0} fallaron', [f.errores])}` : ''}
+                  {f.url ? ` · ${f.url}` : ''}
+                </span>
+              </div>
+              {f.propia && <button type="button" className="btn enlace chico" style={{ color: 'var(--rojo)' }} onClick={() => quitar(f.url)}>{t('Quitar')}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {datos?.noCubre && <div className="aviso ambar">{t(datos.noCubre)}</div>}
+      <form className="fila" style={{ alignItems: 'flex-end' }} onSubmit={agregar}>
+        <label className="campo" style={{ flex: '1 1 180px' }}>{t('Nombre')}
+          <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder={t('Por ejemplo: Hospital Municipal de Burzaco')} />
+        </label>
+        <label className="campo" style={{ flex: '2 1 260px' }}>{t('Dirección de la página')}
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+        </label>
+        <button type="submit" className="btn" disabled={ocupado || !url.trim()}>{t('Agregar página')}</button>
+      </form>
+      <span className="ayuda">{t('Sirve para la página «Trabajá con nosotros» o de concursos de un hospital o municipio. La app avisa cuando aparece un llamado nuevo que coincide con esta búsqueda.')}</span>
+    </div>
+  );
+}
+
+// "greenhouse/gitlab", "greenhouse/vercel"… se muestran en una sola fila por portal
+const PORTALES = { greenhouse: 'Greenhouse', lever: 'Lever', ashby: 'Ashby', getonbrd: 'Get on Board', weworkremotely: 'We Work Remotely', remoteok: 'RemoteOK' };
+function agrupar(lista) {
+  const salida = [];
+  const grupos = new Map();
+  for (const f of lista) {
+    const m = !f.propia && f.nombre.match(/^([a-z]+)\/(.+)$/);
+    if (!m) { salida.push(f); continue; }
+    let g = grupos.get(m[1]);
+    if (!g) {
+      g = { nombre: PORTALES[m[1]] || m[1], grupo: 0, cantidad: null, errores: 0, detalle: [] };
+      grupos.set(m[1], g);
+      salida.push(g);
+    }
+    g.grupo += 1;
+    g.detalle.push(m[2]);
+    if (f.error) g.errores += 1;
+    if (f.cantidad !== null && f.cantidad !== undefined) g.cantidad = (g.cantidad || 0) + f.cantidad;
+  }
+  return salida;
 }
