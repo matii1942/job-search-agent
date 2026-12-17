@@ -1,5 +1,10 @@
 // Traducciones de la interfaz. Las claves son los textos en castellano; si falta una, se muestra el original.
 const EN = {
+ "Abajo están las recomendadas.": "The recommended ones are below.",
+ "No apareció ninguna oferta nueva desde la búsqueda anterior.": "No new offers since the previous search.",
+ "{0} ofertas nuevas; {1} llegaron al puntaje mínimo ({2}) y están abajo.": "{0} new offers; {1} reached the minimum score ({2}) and are below.",
+ "{0} ofertas nuevas, pero ninguna llegó al puntaje mínimo ({1}). Las ves con su motivo en «Descartadas».": "{0} new offers, but none reached the minimum score ({1}). You can see them, with the reason, under “Dismissed”.",
+ "{0} ofertas nuevas, pero ninguna pasó el filtro. Las ves con su motivo en «Descartadas».": "{0} new offers, but none passed the filter. You can see them, with the reason, under “Dismissed”.",
  "Concursos de los hospitales de la Ciudad y de la Provincia, boletines oficiales de municipios de Zona Sur (Quilmes, Lanús, Avellaneda, Berazategui, Florencio Varela) y tus alertas de mail.": "Hiring calls from Buenos Aires City and Province hospitals, official bulletins of southern Greater Buenos Aires municipalities (Quilmes, Lanús, Avellaneda, Berazategui, Florencio Varela) and your email alerts.",
  "Los hospitales municipales de Almirante Brown, Lomas de Zamora y Esteban Echeverría no publican sus llamados online (ni en el Boletín Oficial Municipal): conviene crear alertas de \"enfermero\" en Bumeran, ZonaJobs, LinkedIn e Indeed con esas localidades, que la app lee desde tu Gmail, y consultar en Recursos Humanos de cada hospital.": "Municipal hospitals in Almirante Brown, Lomas de Zamora and Esteban Echeverría don't publish their hiring calls online (not even in the municipal official bulletin): create \"nurse\" job alerts on Bumeran, ZonaJobs, LinkedIn and Indeed for those areas, which the app reads from your Gmail, and ask each hospital's HR office.",
  "{0} búsquedas · todavía no se revisó": "{0} searches · not checked yet",

@@ -3,7 +3,7 @@
 // Por cada municipio se leen los últimos boletines (en PDF) y se buscan llamados que mencionen la palabra clave.
 import { createHash } from 'node:crypto';
 import { extractText, getDocumentProxy } from 'unpdf';
-import { HEADERS, htmlATexto, oferta } from '../util.js';
+import { HEADERS, oferta } from '../util.js';
 import { extraerLlamados } from './concursos.js';
 
 const BASE = 'https://sibom.slyt.gba.gob.ar';
@@ -11,12 +11,9 @@ const BASE = 'https://sibom.slyt.gba.gob.ar';
 export const LLAMADO_BOLETIN = /ll[aá]m[ae]se a (concurso|selecci)|convoca(toria)? (a|para) (concurso|selecci|cubrir)|concurso (p[uú]blico|abierto|cerrado|de antecedentes)|selecci[oó]n de (personal|aspirantes)|inscripci[oó]n (de|para) aspirantes/i;
 
 export function idsDeBoletines(html) {
-  const { links } = htmlATexto(html);
+  // La página del municipio enlaza cada boletín con un botón (<form action="/bulletins/123">), no con <a href>
   const ids = new Set();
-  for (const { href } of links) {
-    const m = String(href).match(/\/bulletins\/(\d+)(?:$|[?#])/);
-    if (m) ids.add(Number(m[1]));
-  }
+  for (const m of String(html).matchAll(/\/bulletins\/(\d+)(?=["'?#])/g)) ids.add(Number(m[1]));
   return [...ids].sort((a, b) => b - a);
 }
 

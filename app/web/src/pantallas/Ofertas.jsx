@@ -105,7 +105,7 @@ export default function Ofertas({ estado, recargar, ir, avisar, busquedaId, setB
           <section className="estado-busqueda listo" aria-live="polite">
             <div className="col" style={{ gap: 2, flex: 1 }}>
               <h3>{t('Búsqueda terminada')}</h3>
-              <span>{t('{0} ofertas nuevas pasaron el filtro. Abajo están las recomendadas.', [corrida.resumen?.nuevas ?? 0])}</span>
+              <span>{textoFin(corrida.resumen, estado.config.limites.puntaje)}</span>
             </div>
             <button type="button" className="btn chico" onClick={() => setVerLog(!verLog)}>{verLog ? t('Ocultar detalle') : t('Ver detalle')}</button>
             <button type="button" className="btn chico" onClick={() => { setOcultarFin(true); setVerLog(false); }}>{t('Ocultar')}</button>
@@ -368,4 +368,16 @@ function Descartadas({ datos, b, avisar, alRecuperar }) {
       )}
     </section>
   );
+}
+
+// Qué pasó en la última búsqueda, contado de forma que coincida con lo que se ve abajo
+function textoFin(r, minimo) {
+  if (!r) return t('Abajo están las recomendadas.');
+  const nuevas = r.nuevas ?? 0;
+  if (!nuevas) return t('No apareció ninguna oferta nueva desde la búsqueda anterior.');
+  if (!Array.isArray(r.puntajes)) return t('{0} ofertas nuevas pasaron el filtro. Abajo están las recomendadas.', [nuevas]);
+  const llegan = r.puntajes.filter((p) => p >= minimo).length;
+  if (llegan) return t('{0} ofertas nuevas; {1} llegaron al puntaje mínimo ({2}) y están abajo.', [nuevas, llegan, minimo]);
+  if (r.puntajes.length) return t('{0} ofertas nuevas, pero ninguna llegó al puntaje mínimo ({1}). Las ves con su motivo en «Descartadas».', [nuevas, minimo]);
+  return t('{0} ofertas nuevas, pero ninguna pasó el filtro. Las ves con su motivo en «Descartadas».', [nuevas]);
 }
