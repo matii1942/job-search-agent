@@ -137,6 +137,7 @@ test('estado de la búsqueda: progreso, resumen y búsqueda automática en otro 
   assert.equal(fin.progreso.fase, 'puntaje');
   assert.equal(fin.progreso.deTotal, 2);
   assert.equal(fin.resumen.nuevas, 2);
+  assert.ok(Array.isArray(fin.resumen.puntajes)); // el aviso final cuenta cuántas llegaron al mínimo
   assert.ok(!existsSync(join(datos, 'buscando.json')));
 
   // otro proceso vivo (la tarea programada) está buscando: la ventana lo ve y no arranca otra

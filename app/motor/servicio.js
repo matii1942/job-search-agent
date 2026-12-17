@@ -165,6 +165,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     if (corridaExterna()) throw new ErrorUsuario('La búsqueda automática está en curso: esperá a que termine.');
     Object.assign(corrida, { activa: true, lineas: [], inicio: new Date().toISOString(), fin: null, progreso: null, resumen: null });
     let guardado = 0;
+    const puntajes = []; // de todas las búsquedas, para que el aviso final diga cuántas llegaron al mínimo
     const anotar = (t) => {
       corrida.lineas.push(String(t));
       anotarProgreso(String(t));
@@ -193,6 +194,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
         const memoria = existsSync(archivoMemoria) ? JSON.parse(readFileSync(archivoMemoria, 'utf8')) : {};
         const r = await conDbAsync(b, (db) => correr({ motor: b.motor, perfil, db, ia: iaCfg, gmail: gmail(cfg), maxIA: cfg.maxIA,
           log: anotar, fuentes: fuentesFn?.(b.motor), busqueda: b, idioma: cfg.idioma, memoria }));
+        if (Array.isArray(r.puntajes)) puntajes.push(...r.puntajes);
         writeFileSync(archivoMemoria, JSON.stringify(memoria));
         writeFileSync(join(dir, 'fuentes.json'), JSON.stringify({ fecha: new Date().toISOString(), fuentes: r.fuentes || [] }));
       }
@@ -204,7 +206,7 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     } finally {
       corrida.activa = false;
       corrida.fin = new Date().toISOString();
-      corrida.resumen = { nuevas: corrida.progreso?.nuevas || 0 };
+      corrida.resumen = { nuevas: corrida.progreso?.nuevas || 0, puntajes };
       rmSync(archivoBuscando, { force: true });
     }
     return corrida.estado();

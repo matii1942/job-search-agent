@@ -375,9 +375,9 @@ function textoFin(r, minimo) {
   if (!r) return t('Abajo están las recomendadas.');
   const nuevas = r.nuevas ?? 0;
   if (!nuevas) return t('No apareció ninguna oferta nueva desde la búsqueda anterior.');
-  if (!Array.isArray(r.puntajes)) return t('{0} ofertas nuevas pasaron el filtro. Abajo están las recomendadas.', [nuevas]);
+  // sin puntajes (sin IA, o falló la IA): no se puede decir cuántas llegan al mínimo
+  if (!Array.isArray(r.puntajes) || !r.puntajes.length) return t('{0} ofertas nuevas pasaron el filtro. Abajo están las recomendadas.', [nuevas]);
   const llegan = r.puntajes.filter((p) => p >= minimo).length;
   if (llegan) return t('{0} ofertas nuevas; {1} llegaron al puntaje mínimo ({2}) y están abajo.', [nuevas, llegan, minimo]);
-  if (r.puntajes.length) return t('{0} ofertas nuevas, pero ninguna llegó al puntaje mínimo ({1}). Las ves con su motivo en «Descartadas».', [nuevas, minimo]);
-  return t('{0} ofertas nuevas, pero ninguna pasó el filtro. Las ves con su motivo en «Descartadas».', [nuevas]);
+  return t('{0} ofertas nuevas, pero ninguna llegó al puntaje mínimo ({1}). Las ves con su motivo en «Descartadas».', [nuevas, minimo]);
 }
