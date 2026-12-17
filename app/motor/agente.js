@@ -12,8 +12,9 @@ import { ahoraISO, hoyISO, jsonDeRespuesta, norm } from './util.js';
 export const RUBROS = { programacion, enfermeria };
 const GENERALES = new Map();
 
-// motor: 'programacion', 'enfermeria', una carrera de carreras.js o 'otro' (usa los puestos de la busqueda)
+// motor: 'programacion', 'enfermeria' (Salud), una carrera de carreras.js o 'otro' (usa los puestos de la busqueda)
 export function rubro(motor, busqueda = null) {
+  if (motor === 'enfermeria') return busqueda ? enfermeria.paraBusqueda(busqueda) : enfermeria;
   if (RUBROS[motor]) return RUBROS[motor];
   if (motor !== 'otro' && !CARRERAS[motor]) throw new Error(`motor desconocido: ${motor}`);
   const clave = motor === 'otro' ? `otro:${JSON.stringify(busqueda?.puestos || [])}` : motor;

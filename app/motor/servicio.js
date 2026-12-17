@@ -18,8 +18,10 @@ export const MOTORES = [
   { motor: 'programacion', nombre: 'Programación y datos',
     puestos: ['Desarrollador web', 'Full-stack', 'Analista de datos', 'SQL y bases de datos'],
     fuentes: 'Get on Board, We Work Remotely, RemoteOK, páginas de empleo de empresas y tus alertas de LinkedIn, Bumeran, ZonaJobs, Computrabajo, Indeed y Torre.' },
-  { motor: 'enfermeria', nombre: 'Enfermería',
+  { motor: 'enfermeria', nombre: 'Salud',
     puestos: ['Enfermero/a profesional', 'Terapia intensiva', 'Guardia'],
+    // otras profesiones de la salud: aparecen para tildar, sin marcar
+    puestosExtra: ['Médico/a', 'Técnico/a radiólogo/a', 'Kinesiólogo/a', 'Instrumentador/a quirúrgico/a', 'Bioquímico/a', 'Farmacéutico/a', 'Obstétrica/o', 'Psicólogo/a'],
     fuentes: 'Concursos de los hospitales de la Ciudad y de la Provincia, boletines oficiales de municipios de Zona Sur (Quilmes, Lanús, Avellaneda, Berazategui, Florencio Varela) y tus alertas de mail.' },
 ];
 for (const [motor, c] of Object.entries(CARRERAS)) MOTORES.push({ motor, nombre: c.nombre, puestos: c.puestos, fuentes: c.fuentes, nota: c.nota || '' });
@@ -49,6 +51,8 @@ export function crearServicio({ datos, secretos, agenda = { aplicar: () => null 
     for (const [k, v] of Object.entries(guardada)) {
       cfg[k] = v && typeof v === 'object' && !Array.isArray(v) && cfg[k] && typeof cfg[k] === 'object' ? { ...cfg[k], ...v } : v;
     }
+    // Enfermería pasó a llamarse Salud (abarca médicos, técnicos, kinesiólogos, etc.)
+    for (const b of cfg.busquedas || []) if (b.motor === 'enfermeria' && b.nombre === 'Enfermería') b.nombre = 'Salud';
     return cfg;
   }
   function guardarCfg(cfg) {
