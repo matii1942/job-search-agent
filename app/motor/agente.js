@@ -4,6 +4,7 @@ import * as enfermeria from './rubros/enfermeria.js';
 import { crearRubro, definicion } from './rubros/general.js';
 import { CARRERAS } from './rubros/carreras.js';
 import { leerAlertas } from './fuentes/mail.js';
+import { paginasExtra } from './fuentes/concursos.js';
 import * as DB from './db.js';
 import { mailsDeContacto as mailsDe, rellenar } from './postular.js';
 import { ahoraISO, hoyISO, jsonDeRespuesta, norm } from './util.js';
@@ -47,11 +48,15 @@ export async function puntuar(ia, motor, perfil, o, busqueda = null, idioma = 'e
 
 // ------------------------------------------------------------------ corrida
 // opciones: { motor, perfil, db, ia (o null = sin IA), gmail: {usuario, clave}, maxIA, log }
-export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null, busqueda = null, idioma = 'es' }) {
+export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA = 40, log = console.log, fuentes: fuentesFijas = null, busqueda = null, idioma = 'es', memoria = {} }) {
   const r = rubro(motor, busqueda);
   const prefiltro = r.crearPrefiltro(perfil);
   log('Buscando ofertas...');
-  const fuentes = fuentesFijas || r.fuentes({ log });
+  const fuentes = fuentesFijas || r.fuentes({ log, memoria });
+  // páginas que agregó la persona en Ajustes para esta búsqueda
+  for (const p of busqueda?.paginas || []) {
+    fuentes.push([p.nombre, () => paginasExtra([p], { log, claveRe: r.CLAVE, tipo: 'página agregada por vos' }), true]);
+  }
   const mailCfg = r.EMPRESAS.alertas_mail || {};
   if (fuentesFijas) {
     // pruebas: solo las fuentes indicadas
@@ -61,14 +66,21 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
     log('  alertas de Gmail: no conectado (se saltea)');
   }
   const vistas = new Map();
-  for (const [nombre, fn] of fuentes) {
+  const registro = []; // qué se revisó y cómo salió: lo muestra Ajustes > Fuentes
+  if (mailCfg.activo && !(gmail?.usuario && gmail?.clave)) {
+    registro.push({ nombre: 'alertas de Gmail', cantidad: 0, error: 'Gmail no está conectado' });
+  }
+  for (const [nombre, fn, propia] of fuentes) {
     try {
       const ofs = await fn();
       for (const o of ofs) vistas.set(o.id, o);
+      registro.push({ nombre, cantidad: ofs.length, error: null, propia: Boolean(propia) });
       log(`  ${nombre}: ${ofs.length}`);
     } catch (e) { // una fuente caida no frena el resto
       const causa = e.cause?.code ? ` (${e.cause.code})` : '';
-      log(`  ${nombre}: ERROR ${e.message === 'fetch failed' ? 'no se pudo conectar' : e.message}${causa}`);
+      const error = `${e.message === 'fetch failed' ? 'no se pudo conectar' : e.message}${causa}`;
+      registro.push({ nombre, cantidad: 0, error, propia: Boolean(propia) });
+      log(`  ${nombre}: ERROR ${error}`);
     }
   }
   const ya = DB.idsVistos(db);
@@ -83,7 +95,7 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
   }
   const candidatas = DB.pendientes(db);
   log(`${nOk} nuevas pasan el filtro; ${candidatas.length} esperan puntaje`);
-  const resumen = { total: vistas.size, nuevas: nuevas.length, pasan: nOk, puntuadas: 0, errores: 0 };
+  const resumen = { total: vistas.size, nuevas: nuevas.length, pasan: nOk, puntuadas: 0, errores: 0, fuentes: registro };
   if (!ia) {
     log('Sin IA configurada: no se calculan puntajes.');
     return resumen;

@@ -1,6 +1,7 @@
 // Rubro enfermeria: concursos publicos, paginas de hospitales y alertas por mail.
 import { readFileSync } from 'node:fs';
-import { concursosGcaba, paginasExtra } from '../fuentes/concursos.js';
+import { concursosGcaba, ENF, paginasExtra } from '../fuentes/concursos.js';
+import { boletinesMunicipales } from '../fuentes/boletines.js';
 import { hoyISO, ultimaFecha } from '../util.js';
 
 const leer = (f) => JSON.parse(readFileSync(new URL(`./enfermeria/${f}`, import.meta.url), 'utf8'));
@@ -45,11 +46,22 @@ export function crearPrefiltro(perfil) {
   };
 }
 
-export function fuentes({ log } = {}) {
+export const CLAVE = ENF;
+// Lo que la app no puede revisar sola: se muestra en Ajustes > Fuentes
+export const NO_CUBRE = 'Los hospitales municipales de Almirante Brown, Lomas de Zamora y Esteban Echeverría no publican sus llamados online '
+  + '(ni en el Boletín Oficial Municipal): conviene crear alertas de "enfermero" en Bumeran, ZonaJobs, LinkedIn e Indeed con esas '
+  + 'localidades, que la app lee desde tu Gmail, y consultar en Recursos Humanos de cada hospital.';
+
+export function fuentes({ log, memoria } = {}) {
   const f = [];
   const cg = EMPRESAS.concursos_gcaba || {};
-  if (cg.activo) f.push(['concursos GCBA (hospitales de la Ciudad)', () => concursosGcaba(cg.indice, { log })]);
-  if ((EMPRESAS.paginas_extra || []).length) f.push(['páginas monitoreadas', () => paginasExtra(EMPRESAS.paginas_extra, { log })]);
+  if (cg.activo) f.push(['Hospitales de la Ciudad de Buenos Aires (CAPE)', () => concursosGcaba(cg.indice, { log })]);
+  for (const p of EMPRESAS.paginas_extra || []) f.push([p.nombre, () => paginasExtra([p], { log })]);
+  const muni = EMPRESAS.boletines_municipales || [];
+  if (muni.length) {
+    f.push([`Boletines oficiales municipales (${muni.map((m) => m.nombre).join(', ')})`,
+      () => boletinesMunicipales(muni, { claveRe: ENF, log, memoria })]);
+  }
   return f;
 }
 

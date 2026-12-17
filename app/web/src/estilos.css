@@ -152,3 +152,11 @@ th:first-child, td:first-child { padding-left: 18px; }
 .estado-busqueda.listo { background: var(--verde-claro); border-color: #86EFAC; }
 .barra { height: 6px; border-radius: 999px; background: #DBEAFE; overflow: hidden; margin-top: 6px; }
 .barra span { display: block; height: 100%; background: var(--azul); border-radius: 999px; transition: width .4s; }
+
+/* ---------- fuentes */
+.fuentes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fuentes li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 10px; background: #FAFAFB; }
+.punto { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; }
+.punto.bien { background: var(--verde); }
+.punto.mal { background: #DC2626; }
+.punto.nada { background: #D1D5DB; }

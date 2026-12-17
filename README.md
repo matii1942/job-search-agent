@@ -101,7 +101,7 @@ A Windows app with its own window, built with **Electron + React (JavaScript)** 
 ```bash
 cd app
 npm install
-npm test        # 44 engine tests, no internet or API key needed
+npm test        # 47 engine tests, no internet or API key needed
 npm start       # builds the UI and opens the app
 npm run dist    # Windows installer (GitHub Actions also builds it: "instalador" workflow)
 ```
