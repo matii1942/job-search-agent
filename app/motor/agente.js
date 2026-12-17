@@ -164,7 +164,7 @@ const categoria = (m) => m.replace(/\s*\(.*$/, '').replace(/^\d+ /, '').trim();
 
 export function ofertasDescartadas(db, { puntajeMin = 70, dias = 60, limite = 400 } = {}) {
   const desde = new Date(Date.now() - dias * 86400000).toLocaleString('sv-SE').replace(' ', 'T');
-  const filas = db.prepare(`SELECT rowid AS n, empresa, titulo, ubicacion, url, fuente, prefiltro, puntaje, estado, visto_en
+  const filas = db.prepare(`SELECT rowid AS n, empresa, titulo, ubicacion, url, fuente, prefiltro, puntaje, analisis, estado, visto_en
     FROM ofertas WHERE fuente != 'manual' AND (visto_en >= ? OR estado = 'descartada')
     AND (estado IS NULL OR estado NOT IN ('postulada', 'recuperada'))
     AND (prefiltro LIKE 'NO%' OR estado = 'descartada' OR (puntaje IS NOT NULL AND puntaje < ?))
@@ -175,8 +175,16 @@ export function ofertasDescartadas(db, { puntajeMin = 70, dias = 60, limite = 40
     if (f.estado === 'descartada') { motivo = 'la descartaste vos'; tipo = 'vos'; }
     else if (String(f.prefiltro).startsWith('NO')) { motivo = String(f.prefiltro).replace(/^NO:\s*/, ''); tipo = 'filtro'; }
     else { motivo = `puntaje ${f.puntaje} (mínimo ${puntajeMin})`; tipo = 'puntaje'; }
+    // por qué la IA le puso poco: lo que falta y las alertas de su análisis (los motivos a favor no explican un puntaje bajo)
+    let porque = [];
+    if (tipo === 'puntaje' && f.analisis) {
+      try {
+        const a = JSON.parse(f.analisis);
+        porque = [...(a.alertas || []), ...(a.faltantes || [])].map(String).filter(Boolean).slice(0, 4);
+      } catch { /* análisis viejo o roto */ }
+    }
     return { n: f.n, empresa: f.empresa, titulo: f.titulo, ubicacion: f.ubicacion || '', url: f.url || '', fuente: f.fuente,
-      visto: (f.visto_en || '').slice(0, 10), puntaje: f.puntaje, motivo, tipo,
+      visto: (f.visto_en || '').slice(0, 10), puntaje: f.puntaje, motivo, tipo, porque,
       categoria: tipo === 'puntaje' ? 'puntaje bajo' : categoria(motivo) };
   });
   const resumen = {};

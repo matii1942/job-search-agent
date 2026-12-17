@@ -164,6 +164,7 @@ test('descartadas: motivos, resumen y recuperar', async () => {
   const porTitulo = Object.fromEntries(d.descartadas.map((o) => [o.titulo, o]));
   assert.match(porTitulo['Sales Manager'].motivo, /seniority|rol/);
   assert.equal(porTitulo['React Developer'].tipo, 'puntaje');
+  assert.ok(Array.isArray(porTitulo['React Developer'].porque)); // lo que falta según la IA
   assert.deepEqual(d.resumen.map(([c]) => c).sort(), ['puntaje bajo', 'rol no relacionado']);
   // la que filtró el prefiltro: se recupera y la IA la puntúa en el momento
   let r = await s.llamar('recuperar', { id, n: porTitulo['Sales Manager'].n });
