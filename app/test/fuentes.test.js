@@ -13,6 +13,9 @@ import { oferta } from '../motor/util.js';
 test('lista de boletines de un municipio: los más nuevos primero', () => {
   const html = '<a href="/bulletins/15720">571º de Quilmes</a><a href="/bulletins/15801">579º</a><a href="/bulletins/15801/contents/1">x</a><a href="/cities/101?page=2">2</a>';
   assert.deepEqual(idsDeBoletines(html), [15801, 15720]);
+  // formato real de SIBOM: cada boletín es un botón dentro de un formulario
+  const real = '<li><a href="/bulletins">BOLETINES</a></li><div class="row bulletin"><p class="bulletin-title">579º de Quilmes</p><form class="button_to" method="get" action="/bulletins/16302"><input type="submit" value="Ver Boletín" /></form></div><div class="row bulletin"><form class="button_to" method="get" action="/bulletins/16286"></form></div>';
+  assert.deepEqual(idsDeBoletines(real), [16302, 16286]);
 });
 
 test('en el boletín encuentra llamados de enfermería y no designaciones', () => {

@@ -95,7 +95,7 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
   }
   const candidatas = DB.pendientes(db);
   log(`${nOk} nuevas pasan el filtro; ${candidatas.length} esperan puntaje`);
-  const resumen = { total: vistas.size, nuevas: nuevas.length, pasan: nOk, puntuadas: 0, errores: 0, fuentes: registro };
+  const resumen = { total: vistas.size, nuevas: nuevas.length, pasan: nOk, puntuadas: 0, errores: 0, puntajes: [], fuentes: registro };
   if (!ia) {
     log('Sin IA configurada: no se calculan puntajes.');
     return resumen;
@@ -107,6 +107,7 @@ export async function correr({ motor, perfil, db, ia = null, gmail = null, maxIA
       const a = await puntuar(ia, motor, perfil, o, busqueda, idioma);
       DB.guardarPuntaje(db, o.id, a);
       resumen.puntuadas += 1;
+      resumen.puntajes.push(Number(a.puntaje) || 0);
       log(`  [${i + 1}/${lote.length}] ${String(a.puntaje).padStart(3)}  ${o.empresa}: ${o.titulo}`);
     } catch (e) {
       resumen.errores += 1;
