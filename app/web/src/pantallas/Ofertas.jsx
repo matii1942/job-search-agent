@@ -353,7 +353,8 @@ function Descartadas({ datos, b, avisar, alRecuperar }) {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>{o.visto.split('-').reverse().slice(0, 2).join('/')}</td>
                     <td><span className={`etiqueta ${COLOR_TIPO[o.tipo]}`}>{lindo(o.categoria)}</span>
-                      {o.motivo !== o.categoria && o.tipo !== 'vos' && <div className="chico sub" style={{ marginTop: 4 }}>{lindo(o.motivo)}</div>}</td>
+                      {o.motivo !== o.categoria && o.tipo !== 'vos' && <div className="chico sub" style={{ marginTop: 4 }}>{lindo(o.motivo)}</div>}
+                      {o.porque?.length > 0 && <div className="chico sub" style={{ marginTop: 2 }}>{o.porque.join(' · ')}</div>}</td>
                     <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
                       {o.url && <button type="button" className="btn enlace chico" onClick={() => abrir(o.url)}>{t('Ver')}</button>}
                       <button type="button" className="btn chico" style={{ marginLeft: 12 }} disabled={ocupado !== null} onClick={() => recuperarla(o)}>
