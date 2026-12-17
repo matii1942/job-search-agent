@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crearPrefiltro, PERFIL_EJEMPLO } from '../motor/rubros/enfermeria.js';
 import { extraerLlamados } from '../motor/fuentes/concursos.js';
+import { rubro } from '../motor/agente.js';
 import { htmlATexto, oferta, ultimaFecha } from '../motor/util.js';
 
 const pf = crearPrefiltro(PERFIL_EJEMPLO);
@@ -68,4 +69,21 @@ test('otros descartes', () => {
   assert.ok(!pf(of('Enfermero/a', 'Córdoba, Córdoba'))[0]);
   assert.ok(!pf(of('Médico clínico'))[0]);
   assert.ok(pf(of('Enfermero/a para Terapia Intensiva', 'Lomas de Zamora'))[0]);
+});
+
+test('Salud: los puestos elegidos deciden qué profesiones busca', () => {
+  const pfB = (puestos) => rubro('enfermeria', { puestos }).crearPrefiltro({});
+  const medico = pfB(['Médico/a clínico/a', 'Guardia']);
+  assert.ok(medico(of('Médico clínico para guardia', 'CABA'))[0]);
+  assert.ok(!medico(of('Técnico radiólogo', 'CABA'))[0]);
+  const rx = pfB(['Técnico/a radiólogo/a']);
+  assert.ok(rx(of('Técnico en Diagnóstico por Imágenes - tomografía', 'Lanús'))[0]);
+  assert.ok(!rx(of('Enfermero/a profesional', 'Lanús'))[0]);
+  const ambos = pfB(['Enfermero/a profesional', 'Kinesiólogo/a']);
+  assert.ok(ambos(of('Kinesiólogo para UTI', 'CABA'))[0]);
+  assert.ok(ambos(of('Enfermero/a para Terapia Intensiva', 'CABA'))[0]);
+  // la Licenciatura en Enfermería excluyente no le importa a un médico
+  assert.ok(medico(of('Médico de planta', 'CABA', 'Requisitos: Licenciatura excluyente en Medicina... '))[0]);
+  // la palabra clave de las fuentes también sigue a los puestos
+  assert.ok(rubro('enfermeria', { puestos: ['Bioquímico/a'] }).CLAVE.test('Llamado a concurso: Bioquímico de guardia'));
 });

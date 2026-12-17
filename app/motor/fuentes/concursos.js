@@ -1,4 +1,4 @@
-// Concursos publicos de enfermeria: hospitales de la Ciudad (CAPE) y paginas extra (Provincia, municipios).
+// Concursos publicos de salud: hospitales de la Ciudad (CAPE) y paginas extra (Provincia, municipios).
 // Cada llamado tiene un id estable (numero de disposicion o hash del texto): se avisa una sola vez.
 import { createHash } from 'node:crypto';
 import { getTexto, htmlATexto, oferta } from '../util.js';
@@ -33,7 +33,7 @@ function lineasConOffset(texto) {
   return salida;
 }
 
-// Devuelve [{clave, titulo, descripcion, pdfs}] por cada llamado que menciona enfermeria.
+// Devuelve [{clave, titulo, descripcion, pdfs}] por cada llamado que menciona la palabra clave (por defecto, enfermeria).
 export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true, claveRe = ENF, llamadoRe = LLAMADO) {
   const lineas = lineasConOffset(texto);
   const crudas = lineas.map(([l], i) => i).filter((i) => {
@@ -69,7 +69,7 @@ export function extraerLlamados(texto, links, baseUrl, exigeLlamado = true, clav
   });
 }
 
-export async function concursosGcaba(indiceUrl, { log } = {}) {
+export async function concursosGcaba(indiceUrl, { log, claveRe = ENF } = {}) {
   const { texto, links } = await pagina(indiceUrl);
   const paginas = new Map();
   for (const { href, pos } of links) {
@@ -90,7 +90,7 @@ export async function concursosGcaba(indiceUrl, { log } = {}) {
       log?.(`    ${nombre}: ERROR ${e.message}`);
       continue;
     }
-    for (const ll of extraerLlamados(p.texto, p.links, url)) {
+    for (const ll of extraerLlamados(p.texto, p.links, url, true, claveRe)) {
       salida.push(oferta('concurso-gcaba', nombre, ll.clave, ll.titulo, `CABA - ${nombre}`, url,
         ll.descripcion + (ll.pdfs.length ? `\nDocumentos: ${ll.pdfs.join(' ')}` : ''),
         { remoto: false, extra: { tipo: 'concurso publico GCABA', pdfs: ll.pdfs } }));

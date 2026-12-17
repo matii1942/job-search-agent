@@ -92,7 +92,7 @@ A Windows app with its own window, built with **Electron + React (JavaScript)** 
 - **4 AI providers to choose from:** Claude, or Gemini, Groq and OpenRouter, which have free tiers. Each one has a step-by-step guide.
 - **Offers:** scored list with details (why it fits, what's missing, how to apply, closing date), an editable cover letter, and Gmail sending **only after you confirm**.
 - **Applications:** status of each one (sent, no reply, replied, interview), a follow-up reminder after 7 days and an AI-written follow-up message.
-- **14 fields:** programming, nursing, data and systems analysis, forensic science (with Public Ministry hiring calls), marketing, HR, accounting, sales, administration, design, logistics, teaching, or any you type.
+- **14 fields:** programming, healthcare (nurses, doctors, radiology technicians, physiotherapists and more), data and systems analysis, forensic science (with Public Ministry hiring calls), marketing, HR, accounting, sales, administration, design, logistics, teaching, or any you type.
 - **Spanish and English UI.**
 - **Settings:** several searches at once, automatic search via Windows Task Scheduler (with a backup time), per-agency cap and minimum score.
 - **Encrypted keys** with the Windows credential store (DPAPI, via Electron `safeStorage`). Data lives in `%APPDATA%\Job Search Agent`.
@@ -101,7 +101,7 @@ A Windows app with its own window, built with **Electron + React (JavaScript)** 
 ```bash
 cd app
 npm install
-npm test        # 47 engine tests, no internet or API key needed
+npm test        # 48 engine tests, no internet or API key needed
 npm start       # builds the UI and opens the app
 npm run dist    # Windows installer (GitHub Actions also builds it: "instalador" workflow)
 ```

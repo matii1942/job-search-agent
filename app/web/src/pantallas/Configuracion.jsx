@@ -15,8 +15,8 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
     && (m !== 'otro' || b.nombre.toLowerCase() === String(nombreOtra || '').trim().toLowerCase()));
   const infoMotor = estado.motores.find((m) => m.motor === motor);
   const [puestos, setPuestos] = useState(() => {
-    const base = buscarExistente(motor, carreraOtra)?.puestos || infoMotor.puestos;
-    return base.map((p) => ({ label: p, on: true }));
+    const ya = buscarExistente(motor, carreraOtra)?.puestos;
+    return conExtras(ya || infoMotor.puestos, infoMotor.puestosExtra);
   });
   const [nuevoPuesto, setNuevoPuesto] = useState('');
   const [proveedor, setProveedor] = useState(cfg.proveedor);
@@ -34,8 +34,9 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
 
   function cambiarMotor(m, puestosSugeridos = null) {
     setMotor(m);
-    const base = puestosSugeridos || buscarExistente(m, carreraOtra)?.puestos || estado.motores.find((x) => x.motor === m).puestos;
-    setPuestos(base.map((p) => ({ label: p, on: true })));
+    const info = estado.motores.find((x) => x.motor === m);
+    const base = puestosSugeridos || buscarExistente(m, carreraOtra)?.puestos || info.puestos;
+    setPuestos(conExtras(base, info.puestosExtra));
   }
 
   async function guardarClaves() {
@@ -273,4 +274,11 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       </main>
     </>
   );
+}
+
+// Los puestos elegidos van marcados; las otras opciones de la carrera (por ejemplo, otras profesiones de Salud), sin marcar
+function conExtras(elegidos, extras = []) {
+  const ya = new Set(elegidos.map((p) => p.toLowerCase()));
+  return [...elegidos.map((p) => ({ label: p, on: true })),
+    ...(extras || []).filter((p) => !ya.has(p.toLowerCase())).map((p) => ({ label: p, on: false }))];
 }
