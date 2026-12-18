@@ -269,7 +269,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
         <div className="fila entre">
           <span className="sub">{t('Nada se envía sin tu confirmación.')}</span>
           <div className="fila">
-          {cambios && <span className="aviso-chico ambar">{t('Tenés cambios sin guardar')}</span>}
+          {cambios && yaUsa && <span className="aviso-chico ambar">{t('Tenés cambios sin guardar')}</span>}
           {yaUsa && (
             <button type="button" className="btn" disabled={!!ocupado} onClick={() => guardarTodo(false)}>
               {ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}
