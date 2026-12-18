@@ -1,5 +1,7 @@
 // Traducciones de la interfaz. Las claves son los textos en castellano; si falta una, se muestra el original.
 const EN = {
+ "Tenés cambios sin guardar": "You have unsaved changes",
+ "Saliste sin guardar: la carrera y los puestos quedaron como estaban.": "You left without saving: your field and job titles stayed as they were.",
  "Salud": "Health",
  "Médico/a": "Doctor",
  "Técnico/a radiólogo/a": "Radiology technician",

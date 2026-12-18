@@ -160,3 +160,6 @@ th:first-child, td:first-child { padding-left: 18px; }
 .punto.bien { background: var(--verde); }
 .punto.mal { background: #DC2626; }
 .punto.nada { background: #D1D5DB; }
+
+.aviso-chico { font-size: 13px; padding: 4px 10px; border-radius: 999px; }
+.aviso-chico.ambar { background: #fef3c7; color: #92400e; }
