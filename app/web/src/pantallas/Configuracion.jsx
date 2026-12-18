@@ -26,6 +26,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
   const [cv, setCv] = useState(cfg.cv);
   const [arrastrando, setArrastrando] = useState(false);
   const [ocupado, setOcupado] = useState('');
+  const [cambios, setCambios] = useState(false); // carrera o puestos tocados y sin guardar
   const inputCv = useRef();
   const yaUsa = estado.busquedas.some((b) => b.tienePerfil);
   const { iniciar } = useBusqueda();
@@ -34,6 +35,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
 
   function cambiarMotor(m, puestosSugeridos = null) {
     setMotor(m);
+    setCambios(true);
     const info = estado.motores.find((x) => x.motor === m);
     const base = puestosSugeridos || buscarExistente(m, carreraOtra)?.puestos || info.puestos;
     setPuestos(conExtras(base, info.puestosExtra));
@@ -96,11 +98,12 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
     }
   }
 
-  async function empezar() {
+  // Guarda tus datos, la carrera y los puestos. Con buscar=true además arranca la búsqueda.
+  async function guardarTodo(buscar) {
     if (motor === 'otro' && !carreraOtra.trim()) return avisar(t('Escribí el nombre de tu carrera.'), true);
     const elegidos = puestos.filter((p) => p.on).map((p) => p.label);
     if (!elegidos.length) return avisar(t('Elegí al menos un puesto.'), true);
-    setOcupado('empezar');
+    setOcupado(buscar ? 'empezar' : 'guardar');
     try {
       let e = await guardarClaves();
       let b = e.busquedas.find((x) => x.motor === motor && (motor !== 'otro' || x.nombre.toLowerCase() === carreraOtra.trim().toLowerCase()));
@@ -111,14 +114,19 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
         await api('editarBusqueda', { id: b.id, puestos: elegidos, activa: true });
       }
       if (!b.tienePerfil) {
-        if (!cv) throw new Error(t('Cargá tu CV para que la app sepa qué buscar.'));
-        if (!e.claves[proveedor]) throw new Error(t('Falta la API key de {0}.', [prov.nombre]));
-        setOcupado('perfil');
-        await api('armarPerfil', { id: b.id });
+        const falta = !cv ? t('Cargá tu CV para que la app sepa qué buscar.')
+          : !e.claves[proveedor] ? t('Falta la API key de {0}.', [prov.nombre]) : '';
+        if (falta && buscar) throw new Error(falta);
+        if (!falta) {
+          setOcupado('perfil');
+          await api('armarPerfil', { id: b.id });
+        }
       }
       e = await recargar();
+      setCambios(false);
       setBusquedaId(b.id);
-      await iniciar(b.id);
+      if (buscar) await iniciar(b.id);
+      else avisar(t('Cambios guardados.'));
       ir('ofertas');
     } catch (err) {
       avisar(t(err.message), true);
@@ -126,10 +134,11 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       setOcupado('');
     }
   }
+  const empezar = () => guardarTodo(true);
 
   const agregarPuesto = () => {
     const txt = nuevoPuesto.trim();
-    if (txt && !puestos.some((p) => p.label.toLowerCase() === txt.toLowerCase())) setPuestos([...puestos, { label: txt, on: true }]);
+    if (txt && !puestos.some((p) => p.label.toLowerCase() === txt.toLowerCase())) { setPuestos([...puestos, { label: txt, on: true }]); setCambios(true); }
     setNuevoPuesto('');
   };
 
@@ -138,7 +147,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       <Cabecera pantalla="config" ir={ir} sinNav={!yaUsa} />
       <main className="contenido angosto">
         {yaUsa && (
-          <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => ir('ofertas')}>{t('← Volver a Ofertas')}</button>
+          <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { if (cambios) avisar(t('Saliste sin guardar: la carrera y los puestos quedaron como estaban.'), true); ir('ofertas'); }}>{t('← Volver a Ofertas')}</button>
         )}
         <div className="col">
           <h1>{t('Configurá tu búsqueda')}</h1>
@@ -190,7 +199,7 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
               <div className="fila">
                 {puestos.map((p, i) => (
                   <button key={p.label} type="button" className="chip" aria-pressed={p.on}
-                    onClick={() => setPuestos(puestos.map((x, j) => (j === i ? { ...x, on: !x.on } : x)))}>
+                    onClick={() => { setPuestos(puestos.map((x, j) => (j === i ? { ...x, on: !x.on } : x))); setCambios(true); }}>
                     {p.on ? '✓' : '+'} {t(p.label)}
                   </button>
                 ))}
@@ -260,11 +269,11 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
         <div className="fila entre">
           <span className="sub">{t('Nada se envía sin tu confirmación.')}</span>
           <div className="fila">
+          {cambios && <span className="aviso-chico ambar">{t('Tenés cambios sin guardar')}</span>}
           {yaUsa && (
-            <button type="button" className="btn" disabled={!!ocupado} onClick={async () => {
-              setOcupado('guardar');
-              try { await guardarClaves(); avisar(t('Cambios guardados.')); ir('ofertas'); } catch (err) { avisar(t(err.message), true); } finally { setOcupado(''); }
-            }}>{ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}</button>
+            <button type="button" className="btn" disabled={!!ocupado} onClick={() => guardarTodo(false)}>
+              {ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}
+            </button>
           )}
           <button type="button" className="btn prim" onClick={empezar} disabled={!!ocupado}>
             {ocupado === 'perfil' ? t('Armando tu perfil con la IA…') : ocupado === 'empezar' ? t('Guardando…') : estado.busquedas.some((x) => x.tienePerfil) ? t('Guardar y buscar') : t('Empezar a buscar')}
