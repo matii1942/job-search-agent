@@ -126,7 +126,11 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
       setCambios(false);
       setBusquedaId(b.id);
       if (buscar) await iniciar(b.id);
-      else avisar(t('Cambios guardados.'));
+      // primera vez y sin perfil todavía (falta el CV o la API key): se queda acá para completar lo que falta
+      if (!buscar && !e.busquedas.some((x) => x.tienePerfil)) {
+        return avisar(t('Guardado. Cuando cargues tu CV y la API key, tocá «Empezar a buscar».'));
+      }
+      if (!buscar) avisar(t('Cambios guardados.'));
       ir('ofertas');
     } catch (err) {
       avisar(t(err.message), true);
@@ -269,12 +273,10 @@ export default function Configuracion({ estado, recargar, ir, avisar, setBusqued
         <div className="fila entre">
           <span className="sub">{t('Nada se envía sin tu confirmación.')}</span>
           <div className="fila">
-          {cambios && yaUsa && <span className="aviso-chico ambar">{t('Tenés cambios sin guardar')}</span>}
-          {yaUsa && (
-            <button type="button" className="btn" disabled={!!ocupado} onClick={() => guardarTodo(false)}>
-              {ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}
-            </button>
-          )}
+          {cambios && <span className="aviso-chico ambar">{t('Tenés cambios sin guardar')}</span>}
+          <button type="button" className="btn" disabled={!!ocupado} onClick={() => guardarTodo(false)}>
+            {ocupado === 'guardar' ? t('Guardando…') : t('Guardar sin buscar')}
+          </button>
           <button type="button" className="btn prim" onClick={empezar} disabled={!!ocupado}>
             {ocupado === 'perfil' ? t('Armando tu perfil con la IA…') : ocupado === 'empezar' ? t('Guardando…') : estado.busquedas.some((x) => x.tienePerfil) ? t('Guardar y buscar') : t('Empezar a buscar')}
           </button>
