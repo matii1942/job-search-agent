@@ -1,5 +1,6 @@
 // Traducciones de la interfaz. Las claves son los textos en castellano; si falta una, se muestra el original.
 const EN = {
+ "Guardado. Cuando cargues tu CV y la API key, tocá «Empezar a buscar».": "Saved. Once your CV and API key are in, tap “Start searching”.",
  "Tenés cambios sin guardar": "You have unsaved changes",
  "Saliste sin guardar: la carrera y los puestos quedaron como estaban.": "You left without saving: your field and job titles stayed as they were.",
  "Salud": "Health",
